@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Tablero Evergreen</title>
+<style>
+:root{color-scheme:light dark;--bg:#ffffff;--panel:#f6f7f9;--ink:#14181f;--muted:#5b6472;--line:#e2e5ea;--grid:#eceef2;--accent:#1f5fbf;--accent2:#7aa7e6;--ok:#1d8a4e;--bad:#c2372d;--quiet:#b9c0cb}
+@media (prefers-color-scheme:dark){:root{--bg:#12151a;--panel:#1a1e25;--ink:#e8ebf0;--muted:#9aa3b0;--line:#2b313b;--grid:#232831;--accent:#5b9bf0;--accent2:#2f5d9e;--ok:#4cc483;--bad:#f07068;--quiet:#4a525e}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+.wrap{max-width:1240px;margin:0 auto;padding:28px max(4vw,16px) 48px;display:flex;flex-direction:column;gap:28px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08;letter-spacing:-.02em;margin:0;font-weight:650}
+h2{font-size:20px;margin:0 0 4px;font-weight:600}
+h3{font-size:15px;margin:0 0 10px;font-weight:600}
+.lead{font-size:17px;margin:10px 0 0;max-width:62em}
+.lead b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.sub{color:var(--muted);font-size:13px;margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+select,input{font:inherit;font-size:16px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.btn{font:inherit;font-size:14px;padding:7px 14px;border:1px solid var(--line);color:var(--ink);border-radius:8px;cursor:pointer;background:var(--bg);white-space:nowrap}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.sm{padding:3px 9px;font-size:13px;margin-right:4px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-top:-12px}
+.tab{font:inherit;background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:8px 14px;margin-bottom:-1px;cursor:pointer;font-size:15px}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+.panel{display:flex;flex-direction:column;gap:28px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(11.5em,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.kl{font-size:13px;color:var(--muted)}
+.kv{font-size:28px;font-weight:600;line-height:1.15;margin:4px 0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kn{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,26em),1fr));gap:12px;margin-top:12px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin:0 0 10px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:10px;height:10px;border-radius:2px;display:inline-block}
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:minmax(6.5em,9em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13px}
+.track{display:flex;height:14px;border-radius:3px;overflow:hidden;background:var(--grid)}
+.track i{display:block;height:100%}
+.val{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;min-width:4.5em}
+.pair{display:flex;flex-direction:column;gap:3px}.pair i{display:block;height:9px;border-radius:2px}
+.fig{position:relative;min-height:240px}
+.fig svg{display:block;width:100%}
+.fig text{font-size:12px;fill:var(--muted)}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);box-shadow:0 4px 16px rgba(0,0,0,.12);border-radius:8px;padding:6px 9px;font-size:12px;white-space:nowrap;opacity:0;z-index:2}
+.empty{color:var(--muted);font-size:13px;padding:12px;border:1px dashed var(--line);border-radius:8px;margin:8px 0 0}
+.scroll{overflow:auto;max-height:560px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:600;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0;background:var(--panel)}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:10px;margin-bottom:10px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15em),1fr));gap:12px}
+.fields label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.wide{grid-column:1/-1}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.err{color:var(--bad);font-size:13px}.okm{color:var(--ok);font-size:13px}
+.gate{min-height:100svh;display:grid;place-items:center;padding:24px 16px}
+.gate form{width:min(100%,24em);display:flex;flex-direction:column;gap:12px}
+footer{color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding-top:12px}
+@media (max-width:600px){.row{grid-template-columns:minmax(5.5em,7em) minmax(0,1fr) auto}.hs{display:none}}
+</style>
+</head>
+<body>
+
+<div class="gate" id="gate">
+  <form id="gate-form" class="card">
+    <h1 style="font-size:28px">Tablero Evergreen</h1>
+    <p class="sub">Escribe la clave del equipo para entrar.</p>
+    <input id="gate-clave" type="password" autocomplete="current-password" aria-label="Clave del equipo" required>
+    <label class="sub" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="gate-recordar" style="width:auto"> Recordar en este equipo</label>
+    <button class="btn pri" type="submit">Entrar</button>
+    <span class="err" id="gate-err" hidden></span>
+  </form>
+</div>
+
+<div class="wrap" id="app" hidden>
+  <header>
+    <h1>Evergreen TyCMORS</h1>
+    <p class="lead"><b id="h-cont">—</b> de <b id="h-total">—</b> empresas del Top tienen contacto registrado. Las <b id="h-cli">—</b> que ya son clientes compraron <b id="h-vta">—</b> en Ene–Oct 2026, <b id="h-var">—</b> contra el mismo periodo de 2025.</p>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="tablero" aria-selected="true">Tablero</button>
+    <button class="tab" role="tab" data-tab="negociaciones" aria-selected="false">Negociaciones</button>
+    <span style="flex:1"></span>
+    <button class="btn sm" id="recargar" type="button" style="align-self:center">Actualizar</button>
+    <button class="btn sm" id="salir" type="button" style="align-self:center">Salir</button>
+  </nav>
+
+  <div class="panel" id="p-tablero">
+    <div class="bar">
+      <select id="f-ciudad" aria-label="Ciudad"><option value="">Todas las ciudades</option></select>
+      <select id="f-subseg" aria-label="Subsegmento"><option value="">Todos los subsegmentos</option></select>
+    </div>
+
+    <section class="kpis">
+      <div class="card"><div class="kl">Empresas en el Top</div><div class="kv" id="k-total">—</div><div class="kn"><span id="k-act">—</span> activos · <span id="k-rec">—</span> recuperación · <span id="k-pro">—</span> prospectos</div></div>
+      <div class="card"><div class="kl">Con contacto registrado</div><div class="kv" id="k-cont">—</div><div class="kn"><span id="k-pct">—</span> del Top</div></div>
+      <div class="card"><div class="kl">En cotización o negociación</div><div class="kv" id="k-cot">—</div><div class="kn">último estatus, incluye Negociaciones</div></div>
+      <div class="card"><div class="kl">Potencial de corto plazo</div><div class="kv" id="k-negll">—</div><div class="kn">llantas en <span id="k-negop">—</span> negociaciones abiertas</div></div>
+      <div class="card"><div class="kl">Con venta lograda</div><div class="kv" id="k-vtaok">—</div><div class="kn">OK Venta u operación ganada</div></div>
+      <div class="card"><div class="kl">Venta clientes Evergreen, Ene–Oct 2026</div><div class="kv" id="k-vty">—</div><div class="kn"><span id="k-var">—</span> vs Ene–Oct 2025</div></div>
+    </section>
+
+    <section>
+      <h2>Seguimiento</h2>
+      <p class="sub">Visitas capturadas y operaciones de la pestaña Negociaciones. Cada empresa cuenta con su último estatus.</p>
+      <div class="g2">
+        <div class="card"><h3>Cobertura del Top por ciudad</h3>
+          <div class="legend"><span><i class="sw" style="background:var(--ok)"></i>Con venta</span><span><i class="sw" style="background:var(--accent)"></i>Cotización o negociación</span><span><i class="sw" style="background:var(--accent2)"></i>Contactada</span><span><i class="sw" style="background:var(--bad)"></i>Sin interés</span><span><i class="sw" style="background:var(--grid);border:1px solid var(--line)"></i>Sin contacto</span></div>
+          <div class="rows" id="cobertura"></div></div>
+        <div class="card"><h3>Embudo por último estatus</h3><div class="rows" id="embudo"></div></div>
+      </div>
+      <div class="card" style="margin-top:12px"><h3>Potencial de corto plazo: negociaciones abiertas con clientes del Top</h3>
+        <p class="empty" id="corto-vacio" hidden>No hay negociaciones abiertas con clientes del Top en este filtro.</p>
+        <div class="scroll"><table><thead><tr><th>Cliente</th><th class="hs">ID Evergreen</th><th class="n">Llantas</th><th>Estatus</th><th>Responsable</th><th class="hs">Contacto</th><th class="n hs">Venta Ene–Oct 2026</th></tr></thead><tbody id="corto"></tbody></table></div></div>
+    </section>
+
+    <section>
+      <h2>Resultados de venta de las cuentas Evergreen</h2>
+      <p class="sub">Clientes del Top que ya compran o compraron. Venta neta de todas las líneas. Noviembre 2026 es parcial (corte al 27 de noviembre); los comparativos usan Ene–Oct.</p>
+      <div class="g2">
+        <div class="card"><h3>Venta mensual, 2026 contra 2025</h3><div class="fig" id="vmes"></div></div>
+        <div class="card"><h3>Venta Ene–Oct por subsegmento</h3>
+          <div class="legend"><span><i class="sw" style="background:var(--quiet)"></i>2025</span><span><i class="sw" style="background:var(--accent)"></i>2026</span></div>
+          <div class="rows" id="vsub"></div></div>
+      </div>
+      <div class="card" style="margin-top:12px"><h3>Clientes con mayor caída: prioridad de recuperación</h3>
+        <div class="scroll"><table><thead><tr><th>ID</th><th>Empresa</th><th class="hs">Ciudad</th><th class="n">2025</th><th class="n">2026</th><th class="n">Cambio</th><th class="hs">Seguimiento</th></tr></thead><tbody id="recuperar"></tbody></table></div></div>
+    </section>
+
+    <section class="card">
+      <div class="head"><h2 style="margin:0">Lista Evergreen</h2><input id="buscar" type="search" placeholder="Buscar empresa o ID" aria-label="Buscar empresa o ID"></div>
+      <div class="scroll"><table><thead><tr><th>ID</th><th>Empresa</th><th class="hs">Ciudad</th><th>Subsegmento</th><th class="n hs">Lugar</th><th>Tipo</th><th class="n">Venta Ene–Oct 2026</th><th>Último estatus</th><th>Negociación</th></tr></thead><tbody id="lista"></tbody></table></div>
+    </section>
+  </div>
+
+  <div class="panel" id="p-negociaciones" hidden>
+    <div>
+      <h2>Operaciones en negociación</h2>
+      <p class="sub">Cotizaciones y negociaciones abiertas por cliente, del Top Evergreen o de fuera de él. Volumen en llantas de camión.</p>
+    </div>
+    <div class="kpis">
+      <div class="card"><div class="kl">Operaciones abiertas</div><div class="kv" id="n-ab">—</div><div class="kn">cotización enviada o en negociación</div></div>
+      <div class="card"><div class="kl">Llantas en negociación</div><div class="kv" id="n-ll">—</div><div class="kn">suma de las operaciones abiertas</div></div>
+      <div class="card"><div class="kl">Clientes en negociación</div><div class="kv" id="n-cl">—</div><div class="kn"><span id="n-fuera">—</span> fuera del Top Evergreen</div></div>
+      <div class="card"><div class="kl">Operaciones ganadas</div><div class="kv" id="n-g">—</div><div class="kn"><span id="n-gll">—</span> llantas</div></div>
+    </div>
+
+    <form id="neg-form" class="card" autocomplete="off">
+      <h3 id="neg-titulo">Registrar operación</h3>
+      <div class="fields">
+        <label>Cliente<input name="cliente" list="neg-clientes" required placeholder="Escribe o elige del Top"></label>
+        <label>Volumen (llantas de camión)<input name="volumen" type="number" min="1" step="1" inputmode="numeric" required></label>
+        <label>Responsable del seguimiento<select name="responsable" required><option value="" selected disabled>Elige responsable</option><option>Hector R.</option><option>Ilse R.</option><option>Gladys A.</option></select></label>
+        <label>Contacto del cliente<input name="contacto" placeholder="Nombre y puesto"></label>
+        <label>No. de guía de la cotización<input name="guia"></label>
+        <label>Estatus<select name="estatus"><option>Cotización enviada</option><option selected>En negociación</option><option>Ganada</option><option>Perdida</option></select></label>
+        <label class="wide">Notas<input name="notas" placeholder="Opcional"></label>
+      </div>
+      <datalist id="neg-clientes"></datalist>
+      <p class="sub" id="neg-pista" style="margin-top:8px">Puede ser un cliente del Top Evergreen o uno que no esté en el tablero.</p>
+      <div class="actions">
+        <button type="submit" class="btn pri" id="neg-enviar">Registrar</button>
+        <button type="button" class="btn" id="neg-cancel" hidden>Cancelar</button>
+        <span class="okm" id="neg-ok" hidden>Guardado.</span>
+        <span class="err" id="neg-err" hidden></span>
+      </div>
+    </form>
+
+    <div class="card">
+      <div class="head"><h3 style="margin:0">Operaciones registradas</h3>
+        <div class="bar"><select id="neg-f-est" aria-label="Estatus"><option value="abiertas">Abiertas</option><option value="">Todas</option><option>Cotización enviada</option><option>En negociación</option><option>Ganada</option><option>Perdida</option></select>
+        <input id="neg-buscar" type="search" placeholder="Buscar cliente, guía o persona" aria-label="Buscar"></div></div>
+      <p class="empty" id="neg-vacio" hidden>Aún no hay operaciones registradas.</p>
+      <div class="scroll"><table><thead><tr><th>Cliente</th><th>Top Evergreen</th><th class="n">Llantas</th><th>Responsable</th><th class="hs">Contacto</th><th class="hs">Guía</th><th>Estatus</th><th class="hs">Registro</th><th class="hs">Notas</th><th></th></tr></thead><tbody id="neg-lista"></tbody></table></div>
+    </div>
+  </div>
+
+  <footer>Fuentes: Top Evergreen (base del 3-dic-2026, DENUE INEGI + CRM Llyasa); venta neta TyCMORS de Llyasa al 27-nov-2026; visitas y negociaciones capturadas por el equipo. <span id="cargado"></span></footer>
+</div>
+
+<script>
+{
+// ===== Configuración: pega aquí los datos de tu proyecto de Supabase (Project Settings > API) =====
+const SUPABASE_URL = 'https://evxxneqabbykdvcgqled.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_IohPbBzoVaG-FEqDNAv59A_JppbOejG';
+// ==================================================================================================
+
+const MESES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'], CORTE=10;
+const CIUDADES=['Tijuana','Mexicali','Ciudad Juárez','Chihuahua','Hermosillo','Culiacán','Monterrey','Saltillo','Veracruz','Coatzacoalcos','Mérida','Guadalajara','Querétaro'];
+const SUBS=['MACRO TRANSPORTISTAS','GRANDES TRANSPORTISTAS','CUENTAS MEDIANAS O REGIONALES','MEDIANOS TRANSPORTISTAS'];
+const CORTO={'MACRO TRANSPORTISTAS':'Macro','GRANDES TRANSPORTISTAS':'Grandes','CUENTAS MEDIANAS O REGIONALES':'Medianas o regionales','MEDIANOS TRANSPORTISTAS':'Medianos'};
+const ESTATUS=['Prospecto Nuevo','En Seguimiento','Cotización Enviada','En Negociación','OK Venta','OK Entregado CAV','Cliente sin interés'];
+const ETAPA={'Prospecto Nuevo':1,'En Seguimiento':2,'Cotización Enviada':3,'En Negociación':4,'OK Venta':5,'OK Entregado CAV':6,'Cliente sin interés':0};
+const ABIERTAS=['Cotización enviada','En negociación'];
+const nf=new Intl.NumberFormat('es-MX'), N=v=>nf.format(v||0);
+const money=v=>{if(v==null||!isFinite(v))return '—';const a=Math.abs(v),s=v<0?'−':'';if(a>=1e6)return s+'$'+(a/1e6).toFixed(1)+' M';if(a>=1e3)return s+'$'+Math.round(a/1e3)+' mil';return s+'$'+Math.round(a)};
+const pct=(v,sg)=>{if(v==null||!isFinite(v))return '—';const t=(Math.abs(v)*100).toFixed(1)+'%';return sg?(v>0?'+':v<0?'−':'')+t:t};
+const fecha=iso=>{if(!iso)return '—';const[y,m,d]=String(iso).slice(0,10).split('-');return `${+d} ${MESES[+m-1].toLowerCase()} ${y}`};
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+const $=id=>document.getElementById(id);
+const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
+const store={get(k){try{return localStorage.getItem(k)||sessionStorage.getItem(k)}catch{return null}},set(k,v,keep){try{(keep?localStorage:sessionStorage).setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k);sessionStorage.removeItem(k)}catch{}}};
+
+let CLAVE=null, D=null, ly=new Map(), ty=new Map(), state={ciudad:'',subseg:''}, q='', negQ='', negF='abiertas', editId=null, borrar=null;
+
+async function rpc(fn,args){
+  const r=await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY},body:JSON.stringify(args)});
+  const t=await r.text(); let j=null; try{j=t?JSON.parse(t):null}catch{}
+  if(!r.ok){const m=j&&j.message||t||('Error '+r.status);throw new Error(/Clave incorrecta/.test(m)?'Clave incorrecta.':m)}
+  return j;
+}
+async function cargar(){
+  D=await rpc('ev_datos',{p_clave:CLAVE});
+  ly=new Map();ty=new Map();
+  for(const [id,a,m,v] of D.ventas){if(+m>CORTE)continue;const mp=+a===2025?ly:+a===2026?ty:null;if(mp)mp.set(String(id),(mp.get(String(id))||0)+(+v))}
+  $('cargado').textContent='Datos cargados el '+new Date().toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});
+  llenarClientes(); render(); renderNeg();
+}
+
+// Entrada con clave
+$('gate-form').addEventListener('submit',async e=>{e.preventDefault();const c=$('gate-clave').value;$('gate-err').hidden=true;
+  try{CLAVE=c;await cargar();store.set('ev_clave',c,$('gate-recordar').checked);$('gate').hidden=true;$('app').hidden=false;render();renderNeg()}
+  catch(err){CLAVE=null;$('gate-err').textContent=err.message.includes('Failed to fetch')?'No hay conexión con la base de datos.':err.message;$('gate-err').hidden=false}});
+$('salir').addEventListener('click',()=>{store.del('ev_clave');location.reload()});
+$('recargar').addEventListener('click',()=>cargar().catch(e=>alertaNeg(e.message)));
+(async()=>{const c=store.get('ev_clave');if(!c)return;try{CLAVE=c;await cargar();$('gate').hidden=true;$('app').hidden=false;render();renderNeg()}catch{CLAVE=null;store.del('ev_clave')}})();
+
+// Pestañas
+const tab=name=>{document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===name));$('p-tablero').hidden=name!=='tablero';$('p-negociaciones').hidden=name!=='negociaciones';if(name==='tablero')render()};
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{tab(b.dataset.tab);try{history.replaceState(null,'','#'+b.dataset.tab)}catch{}}));
+if(location.hash==='#negociaciones')tab('negociaciones');
+
+// ===== Cálculos =====
+function empresas(){
+  const vis=[...D.visitas].sort((a,b)=>String(a.fecha||'').localeCompare(String(b.fecha||''))||a.id-b.id);
+  const porId=new Map();for(const s of vis){const k=String(s.id_evergreen||'').toUpperCase();if(!porId.has(k))porId.set(k,[]);porId.get(k).push(s)}
+  const negPor=new Map();for(const o of D.negociaciones){if(o.estatus==='Perdida')continue;const k=norm(o.cliente);if(!negPor.has(k))negPor.set(k,[]);negPor.get(k).push(o)}
+  const nomEt={3:'Cotización Enviada',4:'En Negociación',5:'OK Venta'};
+  return D.evergreen.filter(e=>(!state.ciudad||e.ciudad===state.ciudad)&&(!state.subseg||e.subsegmento===state.subseg)).map(e=>{
+    const vs=porId.get(e.id)||[],u=vs[vs.length-1],k=e.idcliente?String(e.idcliente):null;
+    const ng=negPor.get(norm(e.empresa))||[],ab=ng.filter(o=>ABIERTAS.includes(o.estatus)),gan=ng.filter(o=>o.estatus==='Ganada');
+    const etNeg=gan.length?5:ab.some(o=>o.estatus==='En negociación')?4:ab.length?3:null;
+    let etapa=u?(ETAPA[u.estatus]??null):null,estatus=u?u.estatus:'Sin contacto';
+    if(etNeg!=null&&(etapa==null||etapa===0||etNeg>etapa)){etapa=etNeg;estatus=nomEt[etNeg]}
+    const ll=sum(ab,o=>o.volumen);
+    const neg=ab.length?`${N(ll)} llantas · ${[...new Set(ab.map(o=>o.responsable))].join(', ')}`:gan.length?`Ganada: ${N(sum(gan,o=>o.volumen))} llantas`:'';
+    return {...e,idcliente:k,contactada:vs.length>0||ng.length>0,estatus,etapa,neg,ab,venta_ly:k?(ly.get(k)||0):null,venta_ty:k?(ty.get(k)||0):null}});
+}
+const unicos=E=>{const m=new Map();for(const e of E)if(e.idcliente&&!m.has(e.idcliente))m.set(e.idcliente,e);return [...m.values()]};
+
+function barRow(name,segs,total,valNode){const r=el('div',null,'row');r.append(el('div',name));const t=el('div',null,'track');
+  for(const [v,c] of segs){if(!v)continue;const i=el('i');i.style.width=(v/total*100)+'%';i.style.background=c;t.append(i)}r.append(t,valNode);return r}
+const set=(id,t,cl)=>{const x=$(id);x.textContent=t;if(cl!==undefined){x.classList.toggle('up',cl>0);x.classList.toggle('down',cl<0)}};
+
+function render(){
+  if(!D||$('p-tablero').hidden&&$('app').hidden===false&&!$('p-negociaciones').hidden)return;
+  const E=empresas(),C=unicos(E),n=E.length,cont=E.filter(e=>e.contactada).length;
+  const vly=sum(C,e=>e.venta_ly),vty=sum(C,e=>e.venta_ty),vr=vly?vty/vly-1:null;
+  const byName=new Map();for(const e of E){const k=norm(e.empresa);if(!byName.has(k))byName.set(k,[]);byName.get(k).push(e)}
+  const corto=D.negociaciones.filter(o=>ABIERTAS.includes(o.estatus)&&byName.has(norm(o.cliente))).sort((a,b)=>b.volumen-a.volumen);
+  set('h-cont',N(cont));set('h-total',N(n));set('h-cli',N(C.length));set('h-vta',money(vty));set('h-var',pct(vr,true),vr);
+  set('k-total',N(n));set('k-act',N(E.filter(e=>e.tipo==='Cliente activo').length));set('k-rec',N(E.filter(e=>e.tipo==='Recuperación').length));set('k-pro',N(E.filter(e=>e.tipo==='Prospecto').length));
+  set('k-cont',N(cont));set('k-pct',pct(n?cont/n:null));set('k-cot',N(E.filter(e=>e.etapa===3||e.etapa===4).length));
+  set('k-negll',N(sum(corto,o=>o.volumen)));set('k-negop',N(corto.length));set('k-vtaok',N(E.filter(e=>e.etapa>=5).length));
+  set('k-vty',money(vty));set('k-var',pct(vr,true),vr);
+
+  const cob=$('cobertura');cob.replaceChildren();
+  for(const c of CIUDADES){const g=E.filter(e=>e.ciudad===c);if(!g.length)continue;
+    cob.append(barRow(c,[[g.filter(e=>e.etapa>=5).length,'var(--ok)'],[g.filter(e=>e.etapa===3||e.etapa===4).length,'var(--accent)'],[g.filter(e=>e.contactada&&(e.etapa===1||e.etapa===2||e.etapa==null)).length,'var(--accent2)'],[g.filter(e=>e.etapa===0).length,'var(--bad)']],g.length,el('div',`${N(g.filter(e=>e.contactada).length)} / ${N(g.length)}`,'val')))}
+  const emb=$('embudo');emb.replaceChildren();const cnt=ESTATUS.map(s=>[s,E.filter(e=>e.estatus===s).length]);const mx=Math.max(1,...cnt.map(x=>x[1]));
+  for(const [s,v] of cnt){const col=s==='Cliente sin interés'?'var(--bad)':/^OK/.test(s)?'var(--ok)':/Cotiz|Negoc/.test(s)?'var(--accent)':'var(--accent2)';
+    const r=barRow(s,[[v,col]],mx,el('div',N(v),'val'));r.querySelector('.track').style.background='transparent';emb.append(r)}
+
+  const ct=$('corto');ct.replaceChildren();$('corto-vacio').hidden=corto.length>0;
+  for(const o of corto){const es=byName.get(norm(o.cliente));const cli=unicos(es);const tr=el('tr');
+    [[o.cliente],[es.map(e=>e.id).join(', '),'hs'],[N(o.volumen),'n'],[o.estatus],[o.responsable],[o.contacto||'—','hs'],[cli.length?money(sum(cli,e=>e.venta_ty)):'—','n hs']].forEach(([t,c])=>tr.append(el('td',t,c)));ct.append(tr)}
+
+  const idsC=new Set(C.map(e=>e.idcliente));const agg={2025:Array(12).fill(null),2026:Array(12).fill(null)};
+  for(const [id,a,m,v] of D.ventas){if(!idsC.has(String(id))||!agg[+a])continue;agg[+a][m-1]=(agg[+a][m-1]||0)+(+v)}
+  drawLine(MESES.map((m,i)=>({mes:i+1,v2025:agg[2025][i],v2026:agg[2026][i]})));
+
+  const vs=$('vsub');vs.replaceChildren();const sb=SUBS.map(s=>{const g=C.filter(e=>e.subsegmento===s);const a=sum(g,e=>e.venta_ly),b=sum(g,e=>e.venta_ty);return {s,n:g.length,a,b,c:a?b/a-1:null}}).filter(r=>r.n);
+  const mx2=Math.max(1,...sb.map(r=>Math.max(r.a,r.b)));
+  for(const r of sb){const row=el('div',null,'row');row.append(el('div',CORTO[r.s]));const p=el('div',null,'pair');
+    for(const [v,c] of [[r.a,'var(--quiet)'],[r.b,'var(--accent)']]){const i=el('i');i.style.width=(Math.max(0,v)/mx2*100)+'%';i.style.background=c;p.append(i)}
+    const val=el('div',null,'val');val.append(el('div',money(r.b)),el('div',pct(r.c,true),r.c>0?'up':r.c<0?'down':''));row.append(p,val);vs.append(row)}
+
+  const rc=$('recuperar');rc.replaceChildren();
+  C.filter(e=>e.venta_ly>0&&e.venta_ty<e.venta_ly).sort((a,b)=>(a.venta_ty-a.venta_ly)-(b.venta_ty-b.venta_ly)).slice(0,15).forEach(e=>{const tr=el('tr');
+    [[e.id],[e.empresa],[e.ciudad,'hs'],[money(e.venta_ly),'n'],[money(e.venta_ty),'n'],[pct(e.venta_ty/e.venta_ly-1,true),'n down'],[e.estatus,'hs']].forEach(([t,c])=>tr.append(el('td',t,c)));rc.append(tr)});
+  window._E=E;drawList();
+}
+function drawList(){const tb=$('lista');tb.replaceChildren();const f=document.createDocumentFragment();
+  for(const e of window._E||[]){if(q&&!e.id.toLowerCase().includes(q)&&!norm(e.empresa).includes(q))continue;const tr=el('tr');
+    [[e.id],[e.empresa],[e.ciudad,'hs'],[CORTO[e.subsegmento]||e.subsegmento],[String(e.lugar),'n hs'],[e.tipo],[e.venta_ty==null?'—':money(e.venta_ty),'n'],[e.estatus],[e.neg||'—']].forEach(([t,c])=>tr.append(el('td',t,c)));f.append(tr)}
+  tb.append(f)}
+
+const NS='http://www.w3.org/2000/svg';
+const S=(tag,attrs,parent)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.append(e);return e};
+const nice=mx=>{const p=Math.pow(10,Math.floor(Math.log10(mx||1)));const s=[1,2,2.5,5,10].map(k=>k*p).find(k=>mx/k<=4)||10*p;return {top:Math.ceil(mx/s)*s,step:s}};
+function drawLine(d){const box=$('vmes');box.replaceChildren();const W=box.clientWidth||600,H=260,m={t:16,r:44,b:26,l:62};
+  const {top,step}=nice(Math.max(1,...d.map(r=>Math.max(r.v2025||0,r.v2026||0))));
+  const svg=S('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Venta mensual de clientes Evergreen, 2026 contra 2025'},box);
+  const x=mm=>m.l+(mm-1)*(W-m.l-m.r)/11,y=v=>H-m.b-(v/top)*(H-m.t-m.b);
+  for(let t=0;t<=top;t+=step){S('line',{x1:m.l,x2:W-m.r,y1:y(t),y2:y(t),stroke:css('--grid')},svg);S('text',{x:m.l-6,y:y(t)+4,'text-anchor':'end'},svg).textContent=money(t)}
+  const stepX=W<520?2:1;d.forEach(r=>{if((r.mes-1)%stepX)return;S('text',{x:x(r.mes),y:H-6,'text-anchor':'middle'},svg).textContent=MESES[r.mes-1]});
+  const path=pts=>pts.map((r,i)=>(i?'L':'M')+x(r.mes)+','+y(r.v)).join('');
+  const s25=d.filter(r=>r.v2025!=null).map(r=>({mes:r.mes,v:r.v2025})),s26=d.filter(r=>r.v2026!=null).map(r=>({mes:r.mes,v:r.v2026}));
+  S('path',{d:path(s25),fill:'none',stroke:css('--quiet'),'stroke-width':2},svg);
+  S('path',{d:path(s26.filter(r=>r.mes<=CORTE)),fill:'none',stroke:css('--accent'),'stroke-width':2.5},svg);
+  const tail=s26.filter(r=>r.mes>=CORTE);if(tail.length>1)S('path',{d:path(tail),fill:'none',stroke:css('--accent'),'stroke-width':2,'stroke-dasharray':'4 4'},svg);
+  s26.forEach(r=>S('circle',{cx:x(r.mes),cy:y(r.v),r:3,fill:r.mes>CORTE?css('--bg'):css('--accent'),stroke:css('--accent')},svg));
+  const l25=s25[s25.length-1],l26=s26[s26.length-1];if(l25)S('text',{x:x(l25.mes)+6,y:y(l25.v)+4},svg).textContent='2025';
+  if(l26){const t=S('text',{x:x(l26.mes)+6,y:y(l26.v)+4},svg);t.textContent='2026';t.style.fill=css('--accent')}
+  const tip=el('div',null,'tip');box.append(tip);const bw=(W-m.l-m.r)/11;
+  d.forEach(r=>{const h=S('rect',{x:x(r.mes)-bw/2,y:m.t,width:bw,height:H-m.t-m.b,fill:'transparent'},svg);
+    h.addEventListener('pointerenter',()=>{tip.replaceChildren(el('div',MESES[r.mes-1]+(r.mes>CORTE&&r.v2026!=null?' (2026 parcial)':'')),el('div','2025: '+money(r.v2025)),el('div','2026: '+money(r.v2026)));
+      if(r.v2025&&r.v2026!=null)tip.append(el('div',pct(r.v2026/r.v2025-1,true)));tip.style.left=Math.min(x(r.mes)+10,W-150)+'px';tip.style.top='8px';tip.style.opacity=1});
+    h.addEventListener('pointerleave',()=>tip.style.opacity=0)})}
+
+// ===== Negociaciones =====
+function llenarClientes(){const m=new Map();for(const e of D.evergreen){const k=norm(e.empresa);if(!m.has(k))m.set(k,{e:e.empresa,c:new Set()});m.get(k).c.add(e.ciudad)}
+  $('neg-clientes').replaceChildren(...[...m.values()].sort((a,b)=>String(a.e).localeCompare(String(b.e),'es')).map(v=>{const o=document.createElement('option');o.value=v.e;o.label=[...v.c].join(', ');return o}))}
+const topDe=cliente=>{const k=norm(cliente);return k?D.evergreen.filter(e=>norm(e.empresa)===k):[]};
+function pista(){const v=$('neg-form').elements.cliente.value,t=topDe(v);
+  $('neg-pista').textContent=!v.trim()?'Puede ser un cliente del Top Evergreen o uno que no esté en el tablero.':t.length?'Cliente del Top Evergreen: '+t.map(e=>`${e.id} (${e.ciudad})`).join(', '):'Este cliente no está en el Top Evergreen; se registra como cliente nuevo.'}
+function alertaNeg(msg){$('neg-err').textContent=msg;$('neg-err').hidden=!msg}
+function modo(ed){$('neg-titulo').textContent=ed?'Editar operación':'Registrar operación';$('neg-enviar').textContent=ed?'Guardar cambios':'Registrar';$('neg-cancel').hidden=!ed}
+function limpiar(){$('neg-form').reset();editId=null;modo(false);pista()}
+$('neg-form').addEventListener('input',e=>{if(e.target.name==='cliente')pista()});
+$('neg-cancel').addEventListener('click',limpiar);
+$('neg-form').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,b=$('neg-enviar');alertaNeg('');
+  const op={cliente:f.elements.cliente.value.trim(),volumen:Math.round(+f.elements.volumen.value),responsable:f.elements.responsable.value,contacto:f.elements.contacto.value,guia:f.elements.guia.value,estatus:f.elements.estatus.value,notas:f.elements.notas.value};
+  if(!op.cliente||!(op.volumen>0)||!op.responsable)return;
+  b.disabled=true;try{await rpc('ev_guardar_op',{p_clave:CLAVE,p_id:editId,p_op:op});limpiar();$('neg-ok').hidden=false;setTimeout(()=>$('neg-ok').hidden=true,2500);await cargar()}
+  catch(err){alertaNeg('No se guardó: '+err.message)}finally{b.disabled=false}});
+$('neg-f-est').addEventListener('change',e=>{negF=e.target.value;renderNeg()});
+$('neg-buscar').addEventListener('input',e=>{negQ=norm(e.target.value);renderNeg()});
+
+function renderNeg(){if(!D)return;const ops=D.negociaciones;
+  const ab=ops.filter(o=>ABIERTAS.includes(o.estatus)),g=ops.filter(o=>o.estatus==='Ganada');
+  set('n-ab',N(ab.length));set('n-ll',N(sum(ab,o=>o.volumen)));set('n-cl',N(new Set(ab.map(o=>norm(o.cliente))).size));
+  set('n-fuera',N(new Set(ab.filter(o=>!topDe(o.cliente).length).map(o=>norm(o.cliente))).size));set('n-g',N(g.length));set('n-gll',N(sum(g,o=>o.volumen)));
+  $('neg-vacio').hidden=ops.length>0;const tb=$('neg-lista');tb.replaceChildren();
+  const rows=ops.filter(o=>(negF==='abiertas'?ABIERTAS.includes(o.estatus):!negF||o.estatus===negF)&&(!negQ||[o.cliente,o.guia,o.responsable,o.contacto].some(v=>norm(v).includes(negQ))));
+  for(const o of rows){const tr=el('tr');
+    [[o.cliente],[topDe(o.cliente).length?'Sí':'No'],[N(o.volumen),'n'],[o.responsable],[o.contacto||'—','hs'],[o.guia||'—','hs'],[o.estatus,o.estatus==='Ganada'?'up':o.estatus==='Perdida'?'down':''],[fecha(o.fecha),'hs'],[o.notas||'','hs']].forEach(([t,c])=>tr.append(el('td',t,c)));
+    const acc=el('td');acc.style.whiteSpace='nowrap';const bt=(t,cls,fn)=>{const b=el('button',t,'btn sm'+(cls?' '+cls:''));b.type='button';b.addEventListener('click',fn);return b};
+    if(borrar===o.id)acc.append(bt('Sí, eliminar','pri',async()=>{try{await rpc('ev_borrar_op',{p_clave:CLAVE,p_id:o.id});borrar=null;if(editId===o.id)limpiar();await cargar()}catch(err){alertaNeg('No se eliminó: '+err.message)}}),bt('No','',()=>{borrar=null;renderNeg()}));
+    else acc.append(bt('Editar','',()=>{const f=$('neg-form');for(const k of ['cliente','volumen','responsable','contacto','guia','estatus','notas'])f.elements[k].value=o[k]??'';editId=o.id;modo(true);pista();f.scrollIntoView({behavior:'smooth',block:'start'})}),bt('Eliminar','',()=>{borrar=o.id;renderNeg()}));
+    tr.append(acc);tb.append(tr)}
+  if(!rows.length&&ops.length){const tr=el('tr'),td=el('td','Ninguna operación con este filtro.','sub');td.colSpan=10;tr.append(td);tb.append(tr)}
+}
+
+for(const c of CIUDADES)$('f-ciudad').append(new Option(c,c));
+for(const s of SUBS)$('f-subseg').append(new Option(CORTO[s]+(s.includes('TRANSP')?' transportistas':''),s));
+$('f-ciudad').addEventListener('change',e=>{state.ciudad=e.target.value;render()});
+$('f-subseg').addEventListener('change',e=>{state.subseg=e.target.value;render()});
+$('buscar').addEventListener('input',e=>{q=norm(e.target.value);drawList()});
+let rt;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(D&&!$('p-tablero').hidden)render()},150)}).observe(document.body);
+}
+</script>
+</body>
+</html>
