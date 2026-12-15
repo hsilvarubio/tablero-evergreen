@@ -121,6 +121,10 @@ textarea{font:inherit;font-size:16px;padding:7px 10px;border:1px solid var(--lin
 .embudo-edn b{font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}.embudo-edn span{font-size:12px;color:var(--muted)}.embudo-edn small{font-size:11px;color:var(--muted)}
 .embudo-edn .meta{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,var(--panel))}.embudo-edn .meta span{color:var(--ink);font-weight:600}
 @media (max-width:600px){.tab{font-size:13.5px;padding:10px 2px;flex:1 1 auto}.vbtns{width:100%}.vtop .vbtns .btn{flex:1 1 0;width:auto;min-width:0;white-space:normal;line-height:1.2}#p-negociaciones .card{overflow-x:auto}.embudo-edn{grid-template-columns:repeat(2,1fr);overflow:visible}.embudo-edn .meta{grid-column:1/-1}.embudo-edn small{display:block}}
+.ag .cards{margin-top:10px}.ag-acc{font-size:16px}.ag-top{border-left:4px solid var(--accent)}
+.ag-grupo{margin-top:14px}.ag-gh{display:flex;align-items:center;gap:10px}.ag-gh b{font-size:15px}.ag-gh .btn{margin-left:auto}
+.ag-pl{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:6px}.ag-sep{margin:14px 0 0;font-size:13px;color:var(--muted)}
+#ag-mas{margin-top:10px}#ag-plazas .chips{margin-top:8px}
 .gate{min-height:100svh;display:grid;place-items:center;padding:24px 16px}
 .gate form{width:min(100%,24em);display:flex;flex-direction:column;gap:12px}
 footer{color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding-top:12px}
@@ -206,9 +210,18 @@ footer{color:var(--muted);font-size:12px;border-top:1px solid var(--line);paddin
 
   <div class="panel" id="p-visitas" hidden>
     <div class="vtop">
-      <label class="yo">EDN<select id="vis-yo" aria-label="EDN"><option value="">Todos los EDN</option><option>Edgar Soto</option><option>Angel Theriot</option><option>Ramiro Miranda</option><option>Omar Grimaldo</option><option>Saul Ibañez</option></select></label>
+      <label class="yo">Quién<select id="vis-yo" aria-label="Quién eres"><option value="">Todo el equipo</option><option>Edgar Soto</option><option>Angel Theriot</option><option>Ramiro Miranda</option><option>Omar Grimaldo</option><option>Saul Ibañez</option><option>Hector Real</option></select></label>
       <div class="vbtns"><button class="btn pri big" type="button" id="vis-nueva">+ Registrar visita</button><button class="btn big" type="button" id="vis-pc">Marcar primer contacto</button></div>
     </div>
+    <section class="ag">
+      <h3 id="ag-titulo" style="margin-bottom:2px">Agenda</h3>
+      <p class="sub" id="ag-sub"></p>
+      <div id="ag-plazas"></div>
+      <p class="empty" id="ag-vacio" hidden>Sin pendientes por ahora.</p>
+      <div class="cards" id="agenda"></div>
+      <button class="btn sm" type="button" id="ag-mas" hidden>Ver más</button>
+    </section>
+
     <div class="pipe embudo-edn" aria-label="Embudo del EDN">
       <div><b id="v-sem">—</b><span>Visitas esta semana</span><small id="v-cont">—</small></div>
       <div><b id="v-venc">—</b><span>Pendientes vencidos</span><small>siguiente paso atrasado</small></div>
@@ -220,12 +233,6 @@ footer{color:var(--muted);font-size:12px;border-top:1px solid var(--line);paddin
     <section id="mis-acc-s" hidden>
       <h3>Clientes con primer contacto</h3>
       <div class="cards" id="mis-acc"></div>
-    </section>
-
-    <section>
-      <h3>Agenda</h3>
-      <p class="empty" id="ag-vacio" hidden>Sin pendientes con fecha. Cuando registres una visita con “siguiente paso”, aparece aquí.</p>
-      <div class="cards" id="agenda"></div>
     </section>
 
     <section>
@@ -245,7 +252,7 @@ footer{color:var(--muted);font-size:12px;border-top:1px solid var(--line);paddin
             <input type="hidden" name="id_evergreen"><input type="hidden" name="empresa">
           </fieldset>
           <fieldset><legend>2 · ¿Cómo fue?</legend>
-            <div class="fila2"><label class="campo">Fecha<input name="fecha" type="date"></label><label class="campo">EDN<select name="edn"><option value="">Elige</option><option>Edgar Soto</option><option>Angel Theriot</option><option>Ramiro Miranda</option><option>Omar Grimaldo</option><option>Saul Ibañez</option></select></label></div>
+            <div class="fila2"><label class="campo">Fecha<input name="fecha" type="date"></label><label class="campo">Quién visita<select name="edn"><option value="">Elige</option><option>Edgar Soto</option><option>Angel Theriot</option><option>Ramiro Miranda</option><option>Omar Grimaldo</option><option>Saul Ibañez</option><option>Hector Real</option></select></label></div>
             <div class="chips"><label class="chip"><input type="radio" name="medio" value="Presencial"><span>Presencial</span></label><label class="chip"><input type="radio" name="medio" value="Llamada"><span>Llamada</span></label><label class="chip"><input type="radio" name="medio" value="WhatsApp o correo"><span>WhatsApp o correo</span></label></div>
             <p class="lbl">Estatus</p>
             <div class="chips"><label class="chip"><input type="radio" name="estatus" value="Prospecto Nuevo"><span>Prospecto Nuevo</span></label><label class="chip"><input type="radio" name="estatus" value="En Seguimiento"><span>En Seguimiento</span></label><label class="chip"><input type="radio" name="estatus" value="Cotización Enviada"><span>Cotización Enviada</span></label><label class="chip"><input type="radio" name="estatus" value="En Negociación"><span>En Negociación</span></label><label class="chip"><input type="radio" name="estatus" value="OK Venta"><span>OK Venta</span></label><label class="chip"><input type="radio" name="estatus" value="OK Entregado CAV"><span>OK Entregado CAV</span></label><label class="chip"><input type="radio" name="estatus" value="Cliente sin interés"><span>Cliente sin interés</span></label></div>
@@ -256,7 +263,7 @@ footer{color:var(--muted);font-size:12px;border-top:1px solid var(--line);paddin
           </fieldset>
           <fieldset><legend>4 · Siguiente paso</legend>
             <label class="campo">¿Qué sigue?<input name="proxima_accion" placeholder="Ej. enviar cotización"></label>
-            <label class="campo">¿Cuándo?<input name="fecha_proxima" type="date"></label>
+            <label class="campo">¿Cuándo? (opcional)<input name="fecha_proxima" type="date"></label>
             <div class="chips" id="vis-rapidas"><button type="button" class="chip-b" data-d="1">Mañana</button><button type="button" class="chip-b" data-d="3">En 3 días</button><button type="button" class="chip-b" data-d="7">En 1 semana</button><button type="button" class="chip-b" data-d="14">En 2 semanas</button></div>
             <label class="campo">Monto potencial mensual ($)<input name="monto" type="number" min="0" step="1" inputmode="numeric"></label>
             <label class="campo">Acuerdos<input name="acuerdos"></label>
@@ -559,7 +566,7 @@ function renderNeg(){if(!D)return;const ops=D.negociaciones;
 // ===== Incorporación =====
 const EDNS=['Edgar Soto','Angel Theriot','Ramiro Miranda','Omar Grimaldo','Saul Ibañez'], RESP=['Hector R.','Ilse R.','Gladys A.'];
 const CAMPOS={
- A:[{k:'edn',l:'EDN',t:'sel',o:EDNS,req:1},{k:'primer_contacto',l:'Fecha del primer contacto',t:'date',req:1},{k:'contacto_nombre',l:'Nombre del contacto',req:1},{k:'contacto_rol',l:'Rol o puesto',req:1},
+ A:[{k:'edn',l:'EDN',t:'sel',o:[...EDNS,'Hector Real'],req:1},{k:'primer_contacto',l:'Fecha del primer contacto',t:'date',req:1},{k:'contacto_nombre',l:'Nombre del contacto',req:1},{k:'contacto_rol',l:'Rol o puesto',req:1},
     {k:'contacto_cel',l:'Celular',t:'tel',half:1},{k:'contacto_correo',l:'Correo',t:'email',half:1},
     {k:'flota',l:'Tamaño: flota (unidades)',t:'num',req:1},
     {k:'cuenta_info',l:'Información de la cuenta',t:'area',req:1,ph:'Qué hace, aplicaciones, tipo de unidades, bases'}],
@@ -718,6 +725,110 @@ $('inc-form').addEventListener('submit',e=>{e.preventDefault();guardarExp(true)}
 $('inc-borrar').addEventListener('click',async e=>{const b=e.currentTarget;if(b.textContent!=='Confirmar: eliminar'){b.textContent='Confirmar: eliminar';return}
   try{await rpc('ev_borrar_exp',{p_clave:CLAVE,p_id:expAct.id});cerrarExp();await cargar();aviso('Expediente eliminado.')}catch(err){alertaInc('No se eliminó: '+err.message)}});
 
+// ===== Agenda priorizada =====
+const PERSONAS=[...EDNS,'Hector Real'];
+const SUBP={'MACRO TRANSPORTISTAS':12,'GRANDES TRANSPORTISTAS':9,'CUENTAS MEDIANAS O REGIONALES':6,'MEDIANOS TRANSPORTISTAS':3};
+const keyV=v=>v.id_evergreen||('N:'+norm(v.empresa)+'|'+(v.ciudad||''));
+const hasta=f=>Math.round((new Date(String(f).slice(0,10)+'T12:00:00')-new Date(hoy()+'T12:00:00'))/864e5);
+let agMas=false, agPlazasAbierto=false, _ucD=null, UC=new Map();
+function ultCompra(k){if(_ucD!==D){_ucD=D;UC=new Map();for(const [id,a,m,v] of D.ventas){if(!(+v>0))continue;const ym=(+a)*12+(+m)-1,c=UC.get(String(id))||{ym:-1,u12:0};if(ym>c.ym)c.ym=ym;UC.set(String(id),c)}
+    let mx=0;for(const [,a,m] of D.ventas)mx=Math.max(mx,(+a)*12+(+m)-1);for(const [id,a,m,v] of D.ventas){if((+a)*12+(+m)-1>mx-12){const c=UC.get(String(id));if(c)c.u12+=(+v)}}}
+  return k?UC.get(String(k)):null}
+const mesTxt=ym=>`${MESES[ym%12]} ${Math.floor(ym/12)}`;
+function plazasGuardadas(p){try{const s=JSON.parse(store.get('ev_plazas_'+p)||'null');return Array.isArray(s)&&s.length?s:null}catch{return null}}
+function plazasDe(p){if(p==='Hector Real')return CIUDADES;const s=plazasGuardadas(p);if(s)return s;
+  const c=new Set();for(const v of D.visitas)if(v.edn===p)c.add(ciuVis(v));for(const x of D.expedientes||[])if(x.edn===p)c.add(ciuExp(x));
+  return CIUDADES.filter(x=>c.has(x))}
+
+function agendaDe(p){const t=hoy(),it=[],X=(D.expedientes||[]).filter(x=>x.estado==='Activo'),todosX=D.expedientes||[];
+  const add=o=>it.push(o);
+  const conExp=new Set(todosX.filter(x=>x.id_evergreen).map(x=>x.id_evergreen)),conExpN=new Set(todosX.filter(x=>!x.id_evergreen).map(x=>norm(x.empresa)));
+  const ultTodos=new Map();for(const v of ordenVis(D.visitas))ultTodos.set(keyV(v),v);
+  const ultMio=new Map();for(const v of ordenVis(D.visitas.filter(v=>v.edn===p)))ultMio.set(keyV(v),v);
+  // 1. Lo que ya se trabajó: compromisos, contactos por entregar y seguimientos
+  for(const [k,v] of ultMio){const u=ultTodos.get(k);if(u&&u.id!==v.id)continue; // alguien más lo visitó después
+    const tieneExp=v.id_evergreen?conExp.has(v.id_evergreen):conExpN.has(norm(v.empresa));
+    if(['OK Venta','OK Entregado CAV'].includes(v.estatus))continue;
+    if(v.estatus==='Cliente sin interés'){if(!tieneExp&&dias(v.fecha)>=90)add({p:35,acc:'Volver a intentar',por:`Dijo que no le interesaba hace ${dias(v.fecha)} días`,v,btn:'visita'});continue}
+    const fp=v.fecha_proxima?String(v.fecha_proxima).slice(0,10):null;
+    if(!tieneExp&&v.contacto&&['En Seguimiento','Cotización Enviada','En Negociación'].includes(v.estatus)){
+      add({p:90,acc:'Marcar primer contacto',por:`Ya hay contacto con ${v.contacto}${v.puesto?' ('+v.puesto+')':''}: pásalo a Hector Real`,v,btn:'pc',tag:'Entrega'});continue}
+    if(fp&&fp<=t){const late=dias(fp);add({p:80+Math.min(late,15),acc:v.proxima_accion||'Cumplir el siguiente paso',por:late?`Lo comprometiste para el ${fecha(fp)}`:'Comprometido para hoy',v,btn:'visita',tag:late?`Vencido ${late} d`:'Hoy',late:!!late});continue}
+    if(fp||tieneExp)continue;
+    const d=dias(v.fecha);if(d>=7)add({p:55+Math.min(d,30)/2,acc:'Dar seguimiento',por:`Última visita hace ${d} días (${v.estatus||'sin estatus'}) y sin siguiente paso`,v,btn:'visita'})}
+  if(p==='Hector Real'){
+    // 2. Embudo de incorporación
+    for(const x of X){const d=x.datos||{},e=x.edn?` con ${x.edn}`:'';
+      if(!tomado(x)){const w=dias(d.primer_contacto||x.f_e1);add({p:100+Math.min(w,10),acc:'Tomar el cliente y agendar la presentación',por:`Primer contacto de ${x.edn||'—'}${d.contacto_nombre?' con '+d.contacto_nombre:''}`,x,btn:'tomar',tag:w>2?`Espera ${w} d`:'Nuevo',late:w>3});continue}
+      if(x.etapa===1){const ps=d.pres_estatus;
+        if(ps==='Agendada'&&d.pres_fecha){const h=hasta(d.pres_fecha);
+          if(h<0)add({p:98,acc:'Registrar cómo salió la presentación',por:`Era el ${fecha(d.pres_fecha)}${e}`,x,btn:'exp',tag:'Pendiente',late:true});
+          else if(h<=1)add({p:97-h,acc:h?'Presentación mañana':'Presentación hoy',por:[d.pres_hora,d.pres_medio,x.edn?'EDN '+x.edn:'',d.gdn?'GDN '+d.gdn:''].filter(Boolean).join(' · '),x,btn:'exp',tag:h?'Mañana':'Hoy'})}
+        else add({p:88+Math.min(dias(d.f_tomado),10),acc:'Agendar la presentación',por:`Coordina${e}${d.gdn?' y el GDN '+d.gdn:' y el GDN'}: llamada, visita o Teams con el cliente`,x,btn:'exp'});continue}
+      if(x.etapa===2){const fl=faltan(x,2),w=dias(x.f_e2);add({p:70+Math.min(w,20),acc:fl.length?'Completar la inteligencia del cliente':'Pasar a Propuesta',por:fl.length?`Falta: ${fl.slice(0,3).join(', ')}${fl.length>3?'…':''}`:'La inteligencia está completa',x,btn:'exp',tag:w>10?`${w} d en etapa`:'',late:w>14});continue}
+      if(x.etapa===3){const sp=d.estatus_prop,fl=faltan(x,3).filter(f=>f!=='Estatus de la propuesta'),w=dias(d.f_presentacion||x.f_e3);
+        if(sp==='Ganada')add({p:92,acc:'Conectar con el Centro de Atención',por:'La propuesta se ganó: asigna ejecutivo y contacto operativo',x,btn:'exp',tag:'Ganada'});
+        else if(!sp||fl.length)add({p:78+Math.min(w,15),acc:'Diseñar y presentar la propuesta',por:fl.length?`Falta: ${fl.slice(0,3).join(', ')}${fl.length>3?'…':''}`:'Define el estatus de la propuesta',x,btn:'exp'});
+        else if(sp==='En negociación')add({p:74+Math.min(w,15),acc:'Cerrar la negociación',por:`En negociación desde hace ${w} días${d.volumen?' · '+N(d.volumen)+' llantas':''}`,x,btn:'exp'});
+        else if(w>=3)add({p:66+Math.min(w,15),acc:'Dar seguimiento a la propuesta',por:`Enviada hace ${w} días${d.volumen?' · '+N(d.volumen)+' llantas':''}`,x,btn:'exp'});continue}
+      if(x.etapa===4){const fl=faltan(x,4),w=dias(x.f_e4);add({p:76+Math.min(w,15),acc:fl.length?'Conectar con el Centro de Atención':'Marcar venta consistente',por:fl.length?`Falta: ${fl.slice(0,3).join(', ')}${fl.length>3?'…':''}`:'Ya tiene primera compra: confirma que siga comprando',x,btn:'exp'});continue}
+      if(x.etapa===5){const v=validacion(x);if(!v.ok&&dias(x.f_e5)>=45)add({p:60,acc:'Revisar con el Centro de Atención',por:v.txt||'Sin venta validada',x,btn:'exp'})}}
+    // 3. Negociaciones grandes que lleva Hector R.
+    for(const o of D.negociaciones){if(o.responsable!=='Hector R.'||!ABIERTAS.includes(o.estatus))continue;const w=dias(String(o.actualizado||o.fecha).slice(0,10));
+      if(w>=5)add({p:64+Math.min(w,20)/2,acc:o.estatus==='En negociación'?'Empujar el cierre de la negociación':'Seguimiento a la cotización',por:`${N(o.volumen)} llantas · sin movimiento hace ${w} días`,o,btn:'neg'})}
+  }else{
+    // 2. Presentaciones con Hector Real de sus clientes
+    for(const x of X){if(x.edn!==p||!tomado(x)||x.etapa!==1)continue;const d=x.datos||{};
+      if(d.pres_estatus==='Agendada'&&d.pres_fecha){const h=hasta(d.pres_fecha);if(h>=0&&h<=3)add({p:100-h,acc:'Confirmar la presentación con el cliente',por:`Con Hector Real ${h===0?'hoy':h===1?'mañana':'el '+fecha(d.pres_fecha)}${d.pres_hora?' '+d.pres_hora:''}${d.pres_medio?' por '+d.pres_medio:''}`,x,btn:'ver',tag:h===0?'Hoy':h===1?'Mañana':''})}
+      else if(dias(d.f_tomado)>=2)add({p:62,acc:'Cuadrar fecha de presentación con Hector Real',por:'Hector Real ya tomó el cliente y falta agendar',x,btn:'ver'})}
+    // 3. Empresas del Top en sus plazas que nadie ha visitado
+    const pl=new Set(plazasDe(p));
+    for(const e of D.evergreen){if(!pl.has(e.ciudad)||conExp.has(e.id)||ultTodos.has(e.id))continue;const k=e.idcliente?String(e.idcliente):null,vl=k?(ly.get(k)||0):0,vt=k?(ty.get(k)||0):0;
+      if(e.tipo==='Recuperación'){const uc=ultCompra(k),rec=uc&&uc.ym>=2025*12;
+        add({p:(rec?47:37)+(SUBP[e.subsegmento]||0)+Math.min(vl/1e5,10),acc:'Recuperar al cliente',por:uc?`Última compra en ${mesTxt(uc.ym)}${vl>0?' · compró '+money(vl)+' en Ene–'+MESES[CORTE-1]+' 2025':''}`:'Excliente sin compras registradas en la base',e,btn:'visita'})}
+      else if(e.tipo==='Cliente activo'&&vl>0&&vt<vl*0.6)add({p:48+(SUBP[e.subsegmento]||0)/2,acc:'Visitar: su compra va a la baja',por:`${money(vt)} en 2026 contra ${money(vl)} en 2025`,e,btn:'visita'});
+      else if(e.tipo==='Prospecto')add({p:40+(SUBP[e.subsegmento]||0)-(+e.lugar||20)/4,acc:'Conseguir acceso: primera visita',por:`${CORTO[e.subsegmento]||e.subsegmento} #${e.lugar} en ${e.ciudad}${e.giro&&!/sin dato/i.test(e.giro)?' · '+e.giro:''}`,e,btn:'visita'})}
+  }
+  return it.sort((a,b)=>b.p-a.p)}
+
+function nomItem(i){return i.v?nomVis(i.v):i.x?nomExp(i.x):i.e?i.e.empresa:i.o?i.o.cliente:'—'}
+function ciuItem(i){return i.v?ciuVis(i.v):i.x?ciuExp(i.x):i.e?i.e.ciudad:''}
+function accionItem(i,p){
+  if(i.btn==='visita'){const s=i.v||{};return ['Registrar visita',()=>abrirHoja({id_evergreen:s.id_evergreen||(i.e&&i.e.id)||'',empresa:i.e?'':s.empresa,ciudad:s.ciudad,edn:p,contacto:s.contacto,puesto:s.puesto,telefono:s.telefono})]}
+  if(i.btn==='pc')return ['Primer contacto',()=>{nuevoPC(i.v);const f=IF();if(f.elements.d_edn)f.elements.d_edn.value=p}];
+  if(i.btn==='tomar')return ['Tomar',()=>tomar(i.x)];
+  if(i.btn==='exp')return ['Abrir',()=>{tab('incorporacion');abrirExp(i.x,'inc')}];
+  if(i.btn==='ver')return ['Ver',()=>{tab('incorporacion');abrirExp(i.x,'inc')}];
+  if(i.btn==='neg')return ['Abrir',()=>{tab('negociaciones');const o=i.o,f=$('neg-form');for(const k of ['cliente','volumen','responsable','contacto','guia','estatus','notas'])f.elements[k].value=o[k]??'';editId=o.id;modo(true);pista();f.scrollIntoView({behavior:'smooth',block:'start'})}];
+  return null}
+function tarjetaAg(i,n,p,quien){
+  const top=el('div',null,'vc-top');top.append(el('span',`${n}. ${quien?quien+' · ':''}${ciuItem(i)}`,'vc-f'),i.tag?el('span',i.tag,i.late?'late':'hoy'):el('span',''));
+  const pie=el('div',null,'vc-pie');pie.append(el('span',i.por,'vc-d'));const a=accionItem(i,p);
+  if(a){const b=el('button',a[0],'btn sm'+(n<=3?' pri':''));b.type='button';b.addEventListener('click',a[1]);pie.append(b)}
+  const c=tarjeta([top,el('b',i.acc,'ag-acc'),el('div',nomItem(i),'vc-n'),pie]);if(n<=3)c.classList.add('ag-top');return c}
+
+function renderAgenda(){const box=$('agenda');box.replaceChildren();const pz=$('ag-plazas');pz.replaceChildren();
+  if(!YO){set('ag-titulo','Agenda del equipo');set('ag-sub','Las 3 prioridades de hoy de cada persona. Elige tu nombre arriba para ver tu agenda completa.');$('ag-mas').hidden=true;
+    let hay=false;
+    for(const p of PERSONAS){const A=agendaDe(p);const g=el('div',null,'ag-grupo');const h=el('div',null,'ag-gh');
+      const ir=el('button','Ver agenda','btn sm');ir.type='button';ir.addEventListener('click',()=>{YO=p;store.set('ev_yo',YO,true);$('vis-yo').value=p;renderVis()});
+      h.append(el('b',p),el('span',A.length?`${N(A.length)} pendientes`:'Sin pendientes','vc-f'),ir);g.append(h);
+      if(!A.length&&p!=='Hector Real'&&!plazasDe(p).length)g.append(el('p','Aún no tiene plazas: entra a su agenda y elígelas.','sub'));
+      const cs=el('div',null,'cards');A.slice(0,3).forEach((i,n)=>cs.append(tarjetaAg(i,n+1,p)));g.append(cs);box.append(g);hay=hay||A.length>0}
+    $('ag-vacio').hidden=hay;return}
+  set('ag-titulo',YO==='Hector Real'?'Tu agenda de hoy · Hector Real':`Tu agenda de hoy · ${YO}`);
+  set('ag-sub',YO==='Hector Real'?'Ordenada por prioridad: clientes por tomar, presentaciones, propuestas y conexión con el Centro de Atención, y negociaciones sin movimiento.'
+    :'Ordenada por prioridad: presentaciones con Hector Real, contactos por entregar, compromisos, seguimientos, recuperación y prospectos del Top.');
+  if(YO!=='Hector Real'){const pl=plazasDe(YO),guard=!!plazasGuardadas(YO),line=el('div',null,'ag-pl');
+    line.append(el('span',pl.length?`Tus plazas: ${pl.join(', ')}${guard?'':' (según tus visitas)'}`:'Elige tus plazas para que la agenda te proponga a quién visitar.','vc-d'));
+    const b=el('button',agPlazasAbierto?'Listo':'Cambiar plazas','btn sm');b.type='button';b.addEventListener('click',()=>{agPlazasAbierto=!agPlazasAbierto;renderAgenda()});line.append(b);pz.append(line);
+    if(agPlazasAbierto||!pl.length){const w=el('div',null,'chips');for(const c of CIUDADES){const l=el('label',null,'chip'),r=el('input');r.type='checkbox';r.checked=pl.includes(c);
+        r.addEventListener('change',()=>{const s=new Set(plazasDe(YO));r.checked?s.add(c):s.delete(c);store.set('ev_plazas_'+YO,JSON.stringify(CIUDADES.filter(x=>s.has(x))),true);renderAgenda()});l.append(r,el('span',c));w.append(l)}pz.append(w)}}
+  const A=agendaDe(YO),lim=agMas?40:8;$('ag-vacio').hidden=A.length>0;
+  A.slice(0,lim).forEach((i,n)=>{if(n===8)box.append(el('h4','Después','ag-sep'));box.append(tarjetaAg(i,n+1,YO))});
+  $('ag-mas').hidden=A.length<=8;$('ag-mas').textContent=agMas?'Ver menos':`Ver ${N(Math.min(A.length,40)-8)} más`}
+$('ag-mas').addEventListener('click',()=>{agMas=!agMas;renderAgenda()});
+
 // ===== Visitas =====
 const hoy=(d=0)=>{const x=new Date();x.setDate(x.getDate()+d);return x.toLocaleDateString('en-CA')};
 const semanaISO=iso=>{if(!iso)return '';const d=new Date(String(iso).slice(0,10)+'T12:00:00Z');if(isNaN(d))return '';const t=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+4-(d.getUTCDay()||7)));const y0=new Date(Date.UTC(t.getUTCFullYear(),0,1));return t.getUTCFullYear()+'-S'+String(Math.ceil(((t-y0)/864e5+1)/7)).padStart(2,'0')};
@@ -781,7 +892,7 @@ function renderVis(){if(!D)return;const t=hoy();
   const ult=new Map();for(const v of ordenVis(V)){ult.set(v.id_evergreen||('N:'+norm(v.empresa)+'|'+v.ciudad),v)}
   set('v-cont',`${N([...ult.values()].filter(v=>v.id_evergreen).length)} empresas del Top contactadas`);
   set('v-cot',N([...ult.values()].filter(v=>v.estatus==='Cotización Enviada'||v.estatus==='En Negociación').length));
-  const XE=(D.expedientes||[]).filter(x=>!YO||x.edn===YO),pres=XE.filter(x=>x.etapa>=2||['Agendada','Realizada'].includes((x.datos||{}).pres_estatus));
+  const XE=(D.expedientes||[]).filter(x=>!YO||YO==='Hector Real'||x.edn===YO),pres=XE.filter(x=>x.etapa>=2||['Agendada','Realizada'].includes((x.datos||{}).pres_estatus));
   set('v-pres',N(pres.length));set('v-pres2',`${N(pres.filter(x=>x.etapa>=2||(x.datos||{}).pres_estatus==='Realizada').length)} realizadas`);
   set('v-pc',N(XE.length));set('v-pc2',`${N(XE.filter(x=>semanaISO((x.datos||{}).primer_contacto||x.f_e1)===semanaISO(t)).length)} esta semana`);
   const ma=$('mis-acc');ma.replaceChildren();$('mis-acc-s').hidden=!XE.length;
@@ -793,12 +904,7 @@ function renderVis(){if(!D)return;const t=hoy();
     ma.append(tarjeta([top,el('b',nomExp(x),'vc-n'),el('div',ciuExp(x),'vc-d'),pie]))}
   const pend=[...ult.values()].filter(v=>v.fecha_proxima&&!['OK Venta','OK Entregado CAV','Cliente sin interés'].includes(v.estatus)).sort((a,b)=>String(a.fecha_proxima).localeCompare(String(b.fecha_proxima)));
   set('v-venc',N(pend.filter(v=>String(v.fecha_proxima)<t).length));
-  const ag=$('agenda');ag.replaceChildren();$('ag-vacio').hidden=pend.length>0;
-  for(const v of pend.slice(0,30)){const fp=String(v.fecha_proxima).slice(0,10),late=fp<t,hoyEs=fp===t;
-    const top=el('div',null,'vc-top');top.append(el('span',late?`Vencida · ${fecha(fp)}`:hoyEs?'Hoy':fecha(fp),late?'late':hoyEs?'hoy':'vc-f'),el('span',YO?'':v.edn,'vc-f'));
-    const go=el('button','Registrar visita','btn sm');go.type='button';go.addEventListener('click',()=>abrirHoja({id_evergreen:v.id_evergreen,empresa:v.empresa,ciudad:v.ciudad,edn:YO||v.edn,contacto:v.contacto,puesto:v.puesto,telefono:v.telefono}));
-    const pie=el('div',null,'vc-pie');pie.append(el('span',v.estatus||'','pill'),go);
-    ag.append(tarjeta([top,el('b',nomVis(v),'vc-n'),el('div',`${ciuVis(v)}${v.proxima_accion?' · '+v.proxima_accion:''}`,'vc-d'),pie]))}
+  renderAgenda();
   const rows=[...V].sort((a,b)=>String(b.fecha||'').localeCompare(String(a.fecha||''))||b.id-a.id).filter(v=>!visQ||[nomVis(v),v.id_evergreen,v.contacto,v.edn].some(x=>norm(x).includes(visQ)));
   $('vis-vacio').hidden=V.length>0;const tb=$('vis-lista');tb.replaceChildren();
   for(const v of rows.slice(0,40)){const top=el('div',null,'vc-top');top.append(el('span',fecha(v.fecha)+(v.medio?' · '+v.medio:''),'vc-f'),el('span',YO?'':v.edn,'vc-f'));
