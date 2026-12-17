@@ -183,7 +183,8 @@ class Rest:
         return int(r.headers.get("Content-Range", "*/0").split("/")[-1])
 
     def rpc(self, fn, args=None):
-        return self._r("POST", f"rpc/{fn}", json=args or {}).json()
+        r = self._r("POST", f"rpc/{fn}", json=args or {})
+        return r.json() if r.content else None  # las funciones void devuelven cuerpo vacío
 
 
 class SinBase:
@@ -256,6 +257,16 @@ class Carga:
             self.rest.insertar("zonas", zonas, upsert_en="zona")
         # Las sucursales sin renglón quedan sin zona.
         self.rest.actualizar("sucursales", "zona=not.is.null", {"zona": None})
+        # Zonas que ya no vienen en el archivo: se quitan si nadie las usa (las PRUEBA_ son de las pruebas).
+        if zonas and not isinstance(self.rest, SinBase):
+            vigentes = ",".join(requests_quote(z["zona"]) for z in zonas)
+            usadas = {p["zona"] for p in self.rest._r("GET", "perfiles?select=zona&zona=not.is.null").json()}
+            viejas = [z["zona"] for z in self.rest._r("GET", f"zonas?select=zona&zona=not.in.({vigentes})&zona=not.like.PRUEBA_*").json()
+                      if z["zona"] not in usadas]
+            for z in viejas:
+                self.rest.borrar("zonas", f"zona=eq.{requests_quote(z)}")
+            if viejas:
+                print(f"  zonas quitadas (ya no vienen en zonas.csv): {viejas}")
         sin = []
         for suc, zona in asign:
             if self.rest.contar("sucursales", f"sucursal=eq.{requests_quote(suc)}") == 0:
@@ -441,7 +452,8 @@ class Carga:
 def requests_quote(s: str) -> str:
     from urllib.parse import quote
 
-    return quote(f'"{s}"', safe="")
+    # PostgREST toma literal lo que sigue a eq.: sin comillas, solo codificado para la URL.
+    return quote(s, safe="")
 
 
 # ------------------------------------------------------------------ controles
@@ -458,12 +470,19 @@ def controles(c: Carga, clientes, ventas, productos, prospectos, en_seco=False):
     sin = ids - cuentas
     print(f"cruce ventas.idcliente -> clientes.cuenta: {len(ids) - len(sin)}/{len(ids)} "
           f"({100 * (len(ids) - len(sin)) / max(len(ids), 1):.1f}%)" + (f"  AVISO {len(sin)} sin cliente" if sin else ""))
+    total: dict[tuple[int, int], float] = {}
+    for v in ventas:
+        if v["linea_negocio"] == "LlantaCamion":
+            total[(v["anio"], v["mes"])] = total.get((v["anio"], v["mes"]), 0) + (v["unidades"] or 0)
+    for (a, m), p in sorted(total.items()):
+        print(f"piezas Llanta Camión total (D-20) {a}-{m:02d}: {p:,.0f}" + ("  (control 5,078)" if (a, m) == (2026, 9) else "")
+              + ("  (control 5,594)" if (a, m) == (2026, 10) else ""))
     piezas: dict[tuple[int, int], float] = {}
     for v in ventas:
         if v["segmento"] == "TYCMORS" and v["linea_negocio"] == "LlantaCamion" and v["subsegmento"] in SUBSEG_META:
             piezas[(v["anio"], v["mes"])] = piezas.get((v["anio"], v["mes"]), 0) + (v["unidades"] or 0)
     for (a, m), p in sorted(piezas.items()):
-        print(f"piezas universo meta {a}-{m:02d}: {p:,.0f}" + ("  (control 2,771)" if (a, m) == (2026, 9) else "")
+        print(f"piezas Proyecto Pilar 1 (D-38) {a}-{m:02d}: {p:,.0f}" + ("  (control 2,771)" if (a, m) == (2026, 9) else "")
               + ("  (control 3,144)" if (a, m) == (2026, 10) else ""))
     if productos:
         prods = {v["producto"] for v in ventas if v["producto"]}
