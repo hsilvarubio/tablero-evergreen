@@ -1,0 +1,582 @@
+"""Carga de datos del ERP y de Evergreen a Supabase (C01-E2).
+
+Uso:
+    python scripts/cargar_datos.py --entorno dev --carpeta "C:\\Datos\\CRM-beta"
+    python scripts/cargar_datos.py --entorno prod --carpeta "C:\\Datos\\CRM-beta"   (pide confirmación escrita)
+    python scripts/cargar_datos.py --entorno dev --carpeta "C:\\Datos\\CRM-beta" --perfil
+
+Usa la API REST de Supabase con la llave service_role del .env del entorno (nunca la imprime).
+--perfil no escribe nada: imprime archivos, hojas, encabezados, conteos y valores de catálogo; nunca
+nombres de clientes ni contactos.
+"""
+from __future__ import annotations
+
+import argparse
+import getpass
+import math
+import re
+import sys
+import unicodedata
+import uuid
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from comun import cargar_entorno, confirmar_produccion, requerir  # noqa: E402
+
+LOTE = 1000
+NS_PROSPECTOS = uuid.UUID("6f1c1d1e-2b1a-4c55-9a0e-0c4d1f3a8b01")  # para ids estables de prospectos
+SUBSEG_META = {"MACRO TRANSPORTISTAS", "GRANDES TRANSPORTISTAS", "MEDIANOS TRANSPORTISTAS",
+               "CUENTAS MEDIANAS O REGIONALES"}
+
+PERSONALES = ("cliente", "nombre", "contacto", "rfc", "mail", "correo", "tel", "cel", "direcc", "razon",
+              "empresa", "colonia", "calle", "web", "nota", "puesto", "agrupador", "folio", "id", "cuenta", "cp",
+              "descripcion")
+
+
+# ------------------------------------------------------------------ limpieza
+def norm_col(c) -> str:
+    s = unicodedata.normalize("NFKD", str(c)).encode("ascii", "ignore").decode().lower().strip()
+    return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
+
+
+def texto(v):
+    if v is None:
+        return None
+    if isinstance(v, float) and math.isnan(v):
+        return None
+    s = re.sub(r"\s*[\r\n]+\s*", " ", str(v)).strip()
+    if s == "" or s.lower() in ("nan", "none", "(en blanco)", "(blank)", "(vacío)", "(vacio)", "nat"):
+        return None
+    return s
+
+
+def clave(v):
+    """IDs numéricos que Excel pudo leer como '12345.0'."""
+    s = texto(v)
+    if s is None:
+        return None
+    if re.fullmatch(r"-?\d+\.0+", s):
+        s = s.split(".")[0]
+    return s
+
+
+def numero(v):
+    """'$3754' -> 3754 ; '($4)' -> -4 ; '1,234.5' -> 1234.5 ; '12%' -> 12."""
+    s = texto(v)
+    if s is None:
+        return None
+    neg = s.startswith("(") and s.endswith(")") or s.startswith("-")
+    s = re.sub(r"[^\d.]", "", s)
+    if s in ("", "."):
+        return None
+    try:
+        n = float(s)
+    except ValueError:
+        return None
+    return -n if neg else n
+
+
+def entero(v):
+    n = numero(v)
+    return None if n is None else int(round(n))
+
+
+def booleano(v):
+    s = texto(v)
+    if s is None:
+        return None
+    return norm_col(s) in ("si", "s", "true", "1", "yes", "x")
+
+
+def fecha(v):
+    s = texto(v)
+    if s is None:
+        return None
+    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", s)
+    if m:
+        return f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+    m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{4})", s)
+    if m:
+        return f"{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}"
+    return None
+
+
+def telefono(v):
+    s = texto(v)
+    if s is None:
+        return None
+    digitos = re.sub(r"\D", "", s)
+    if digitos and (set(digitos) == {"1"} or set(digitos) == {"0"}):
+        return None  # teléfonos falsos tipo 1111111111
+    return s
+
+
+# ------------------------------------------------------------------ lectura
+def leer_excel(ruta: Path, hoja=0):
+    import pandas as pd
+
+    df = pd.read_excel(ruta, sheet_name=hoja, dtype=str)
+    df.columns = [norm_col(c) for c in df.columns]
+    return df
+
+
+def buscar(carpeta: Path, patron: str) -> list[Path]:
+    return sorted(p for p in carpeta.glob(patron) if p.is_file() and not p.name.startswith("~$"))
+
+
+def uno(carpeta: Path, patron: str) -> Path | None:
+    r = buscar(carpeta, patron)
+    return r[-1] if r else None
+
+
+def col(df, *opciones):
+    for o in opciones:
+        if o in df.columns:
+            return o
+    return None
+
+
+def valor(fila, df, *opciones):
+    c = col(df, *opciones)
+    return fila.get(c) if c else None
+
+
+# ------------------------------------------------------------------ REST
+class Rest:
+    def __init__(self, url: str, llave: str):
+        import requests
+
+        self.base = re.sub(r"/rest/v1/?$", "", url.rstrip("/")) + "/rest/v1"
+        self.s = requests.Session()
+        self.s.headers.update({"apikey": llave, "Content-Type": "application/json"})
+        if llave.startswith("eyJ"):  # llave JWT clásica
+            self.s.headers["Authorization"] = f"Bearer {llave}"
+
+    def _r(self, metodo, ruta, **kw):
+        r = self.s.request(metodo, f"{self.base}/{ruta}", timeout=120, **kw)
+        if r.status_code >= 300:
+            raise RuntimeError(f"{metodo} {ruta.split('?')[0]} -> {r.status_code}: {r.text[:400]}")
+        return r
+
+    def insertar(self, tabla, filas, upsert_en: str | None = None):
+        cab = {"Prefer": "return=minimal"}
+        ruta = tabla
+        if upsert_en:
+            cab["Prefer"] += ",resolution=merge-duplicates"
+            ruta += f"?on_conflict={upsert_en}"
+        for i in range(0, len(filas), LOTE):
+            self._r("POST", ruta, json=filas[i:i + LOTE], headers=cab)
+
+    def insertar_uno(self, tabla, fila):
+        return self._r("POST", tabla, json=fila, headers={"Prefer": "return=representation"}).json()[0]
+
+    def borrar(self, tabla, filtro):
+        self._r("DELETE", f"{tabla}?{filtro}", headers={"Prefer": "return=minimal"})
+
+    def actualizar(self, tabla, filtro, datos):
+        self._r("PATCH", f"{tabla}?{filtro}", json=datos, headers={"Prefer": "return=minimal"})
+
+    def contar(self, tabla, filtro=""):
+        r = self._r("GET", f"{tabla}?select=*&limit=1{('&' + filtro) if filtro else ''}",
+                    headers={"Prefer": "count=exact", "Range": "0-0"})
+        return int(r.headers.get("Content-Range", "*/0").split("/")[-1])
+
+    def rpc(self, fn, args=None):
+        return self._r("POST", f"rpc/{fn}", json=args or {}).json()
+
+
+class SinBase:
+    """Sustituto de Rest para --en-seco: no abre ninguna conexión; solo cuenta lo que se escribiría."""
+
+    def __init__(self):
+        self.renglones: dict[str, int] = {}
+
+    def insertar(self, tabla, filas, upsert_en=None):
+        self.renglones[tabla] = self.renglones.get(tabla, 0) + len(filas)
+
+    def insertar_uno(self, tabla, fila):
+        return {"id": 0}
+
+    def borrar(self, tabla, filtro):
+        pass
+
+    def actualizar(self, tabla, filtro, datos):
+        pass
+
+    def contar(self, tabla, filtro=""):
+        return 1  # en seco no se valida contra el catálogo existente
+
+    def rpc(self, fn, args=None):
+        return None
+
+
+def limpiar_nans(filas):
+    return [{k: (None if isinstance(v, float) and math.isnan(v) else v) for k, v in f.items()} for f in filas]
+
+
+# ------------------------------------------------------------------ cargas por tabla
+class Carga:
+    def __init__(self, rest: Rest, entorno: str):
+        self.rest = rest
+        self.entorno = entorno
+        self.usuario = getpass.getuser()
+        self.resumen: list[tuple[str, str, int]] = []
+
+    def bitacora(self, tabla, archivo, renglones) -> int:
+        fila = self.rest.insertar_uno("cargas", {"tabla": tabla, "archivo": archivo, "renglones": renglones,
+                                                  "usuario": self.usuario, "entorno": self.entorno})
+        self.resumen.append((tabla, archivo, renglones))
+        return fila["id"]
+
+    # --- sucursales (Mapeo Sucursales) ---
+    def sucursales(self, evergreen: Path):
+        df = leer_excel(evergreen, "Mapeo Sucursales")
+        filas, vistos = [], set()
+        for f in df.to_dict("records"):
+            s = texto(f.get("sucursal"))
+            if not s or s in vistos:
+                continue
+            vistos.add(s)
+            filas.append({"sucursal": s, "ciudad": texto(f.get("ciudad")), "en_proyecto": bool(booleano(f.get("en_proyecto")))})
+        self.rest.insertar("sucursales", filas, upsert_en="sucursal")
+        self.bitacora("sucursales", evergreen.name, len(filas))
+
+    # --- zonas.csv (opcional) ---
+    def zonas(self, archivo: Path):
+        import pandas as pd
+
+        df = pd.read_csv(archivo, dtype=str, encoding="utf-8-sig")
+        df.columns = [norm_col(c) for c in df.columns]
+        zonas = [{"zona": texto(f["clave"]), "nombre": texto(f["valor"])}
+                 for f in df.to_dict("records") if norm_col(f["tipo"]) == "zona" and texto(f["clave"])]
+        asign = [(texto(f["clave"]), texto(f["valor"]))
+                 for f in df.to_dict("records") if norm_col(f["tipo"]) == "sucursal" and texto(f["clave"])]
+        if zonas:
+            self.rest.insertar("zonas", zonas, upsert_en="zona")
+        # Las sucursales sin renglón quedan sin zona.
+        self.rest.actualizar("sucursales", "zona=not.is.null", {"zona": None})
+        sin = []
+        for suc, zona in asign:
+            if self.rest.contar("sucursales", f"sucursal=eq.{requests_quote(suc)}") == 0:
+                sin.append(suc)
+                continue
+            self.rest.actualizar("sucursales", f"sucursal=eq.{requests_quote(suc)}", {"zona": zona})
+        if sin:
+            print(f"  AVISO zonas.csv: {len(sin)} sucursales no existen en el catálogo: {sin}")
+        self.bitacora("zonas", archivo.name, len(zonas) + len(asign))
+
+    # --- productos (CAT_Grupos) ---
+    def productos(self, archivo: Path):
+        df = leer_excel(archivo)
+        filas, vistos = [], set()
+        for f in df.to_dict("records"):
+            k = clave(f.get("prodabrev"))
+            if not k or k in vistos:
+                continue
+            vistos.add(k)
+            filas.append({"prod_abrev": k, "grupo": texto(f.get("grupoproducto")), "descripcion": texto(f.get("proddesc")),
+                          "linea": texto(f.get("lnabrev")), "tier": texto(f.get("segmento")), "medida": texto(f.get("medida")),
+                          "posicion": texto(f.get("posabrev")), "servicio": texto(f.get("servabrev")),
+                          "tipo": texto(f.get("tipoabrev")), "marca": texto(f.get("marca"))})
+        self.rest.insertar("productos", filas, upsert_en="prod_abrev")
+        self.bitacora("productos", archivo.name, len(filas))
+        return vistos
+
+    # --- clientes (CRM) ---
+    def clientes(self, archivo: Path):
+        df = leer_excel(archivo)
+        filas, vistos, dup = [], set(), 0
+        for f in df.to_dict("records"):
+            idc = clave(f.get("id"))
+            nombre = texto(f.get("cliente"))
+            if any((texto(v) or "").lower().startswith("total general") for v in f.values()):
+                continue
+            if not idc:
+                continue
+            if idc in vistos:
+                dup += 1
+                continue
+            vistos.add(idc)
+            filas.append({
+                "id_crm": idc, "cuenta": clave(f.get("cuenta")), "cliente": nombre or "(sin nombre)",
+                "rfc": texto(f.get("rfc")), "agrupador": texto(f.get("agrupador")), "segmento": texto(f.get("segmento")),
+                "subsegmento": texto(f.get("subsegmento")), "sucursal": texto(f.get("sucursal")),
+                "asesor": texto(f.get("asesor")), "abreviacion": texto(f.get("abreviacion")), "status": texto(f.get("status")),
+                "direccion": texto(f.get("direccion")), "colonia": texto(f.get("colonia")), "cp": clave(f.get("cp")),
+                "poblacion": texto(f.get("poblacion")),
+                "parque_vehicular": numero(f.get("suma_de_parque_vehicular")), "camiones": numero(f.get("suma_de_camiones")),
+                "potencial_mensual": numero(f.get("suma_de_potimpmensual")), "venta_ult_mes": numero(f.get("suma_de_vtaultmes")),
+                "venta_u365": numero(valor(f, df, "suma_de_vtau365", "suma_de_venta_u365")),
+                "saldo_vigente": numero(f.get("suma_de_saldovig")), "saldo_vencido": numero(f.get("suma_de_saldo_venc")),
+                "saldo_total": numero(f.get("suma_de_saldotot")),
+            })
+        self.rest.borrar("clientes", "id_crm=not.is.null")
+        self.rest.insertar("clientes", filas)
+        if dup:
+            print(f"  AVISO clientes: {dup} ID repetidos ignorados")
+        self.bitacora("clientes", archivo.name, len(filas))
+        return filas
+
+    # --- contactos ---
+    def contactos(self, archivo: Path):
+        df = leer_excel(archivo)
+        filas, vistos = [], set()
+        for f in df.to_dict("records"):
+            k = (clave(f.get("sisflotafolio")), clave(f.get("sisflotacontfolio")))
+            if not k[0] or not k[1] or k in vistos:
+                continue
+            vistos.add(k)
+            nombre = texto(f.get("contacto"))
+            filas.append({
+                "sisflota_folio": k[0], "cont_folio": k[1], "cuenta": clave(f.get("cuenta_mizar")),
+                "ciudad": texto(f.get("ciudad")), "descripcion": texto(f.get("descripcion")), "contacto": nombre,
+                "puesto": texto(f.get("puesto")), "email": texto(f.get("email")), "telefono": telefono(f.get("telefono")),
+                "celular": telefono(f.get("celular")),
+                "nombre_generico": (nombre or "").strip().upper() in ("CONTACTO", "PENDIENTE", ""),
+            })
+        self.rest.borrar("contactos_crm", "sisflota_folio=not.is.null")
+        self.rest.insertar("contactos_crm", filas)
+        self.bitacora("contactos_crm", archivo.name, len(filas))
+        return filas
+
+    # --- ventas (reemplaza los meses de cada archivo) ---
+    def ventas(self, archivos: list[Path]):
+        import pandas as pd
+
+        todas = []
+        for archivo in archivos:
+            df = pd.read_csv(archivo, dtype=str, encoding="utf-8-sig")
+            df.columns = [norm_col(c) for c in df.columns]
+            filas = []
+            for f in df.to_dict("records"):
+                fe = fecha(f.get("fecha"))
+                idc = clave(f.get("idcliente"))
+                if not fe or not idc:
+                    continue
+                filas.append({
+                    "fecha": fe, "anio": entero(f.get("anio")) or int(fe[:4]), "mes": entero(f.get("mes")) or int(fe[5:7]),
+                    "idcliente": idc, "cliente": texto(f.get("cliente")), "segmento": texto(f.get("segmento")),
+                    "subsegmento": texto(f.get("subsegmento")), "agrupador": texto(f.get("agrupador")),
+                    "linea_negocio": texto(f.get("lineanegocio")), "familia": texto(f.get("familia")),
+                    "producto": texto(f.get("producto")), "sucursal": texto(f.get("sucursal")),
+                    "ejecutivo": texto(f.get("ejecutivo")), "venta": numero(f.get("venta")),
+                    "utilidad_bruta": numero(f.get("utilidad_bruta")), "unidades": numero(f.get("unidades")),
+                })
+            meses = sorted({(x["anio"], x["mes"]) for x in filas})
+            for a, m in meses:
+                self.rest.borrar("ventas", f"anio=eq.{a}&mes=eq.{m}")
+            carga_id = self.bitacora("ventas", archivo.name, len(filas))
+            for x in filas:
+                x["carga_id"] = carga_id
+            self.rest.insertar("ventas", filas)
+            todas.extend(filas)
+            print(f"  ventas {archivo.name}: {len(filas)} renglones, meses {meses}")
+        return todas
+
+    # --- histórico mensual (hoja Ventas de Evergreen) ---
+    def ventas_hist(self, evergreen: Path):
+        df = leer_excel(evergreen, "Ventas")
+        filas = []
+        for f in df.to_dict("records"):
+            a, m = entero(f.get("anio")), entero(f.get("mes"))
+            if not a or not m:
+                continue
+            filas.append({
+                "idcliente": clave(f.get("idcliente")), "cliente": texto(f.get("cliente")), "agrupador": texto(f.get("agrupador")),
+                "subsegmento": texto(f.get("subsegmento")), "linea_negocio": texto(f.get("lineanegocio")),
+                "sucursal": texto(f.get("sucursal")), "ejecutivo": texto(f.get("ejecutivo")), "anio": a, "mes": m,
+                "venta": numero(f.get("venta")), "utilidad_bruta": numero(f.get("utilidad_bruta")),
+                "piezas": numero(f.get("piezas_vendidas")), "ciudad": texto(f.get("ciudad")),
+                "en_proyecto": booleano(f.get("en_proyecto")),
+            })
+        self.rest.borrar("ventas_hist_mensual", "id=gt.0")
+        self.rest.insertar("ventas_hist_mensual", filas)
+        self.bitacora("ventas_hist_mensual", evergreen.name, len(filas))
+
+    # --- prospectos (T-04) ---
+    def prospectos(self, evergreen: Path):
+        filas, usados = [], set()
+        control_si = 0
+        hojas = [("Top Evergreen", True), ("Universo Transporte", False), ("Universo Otros Giros", False)]
+        for hoja, es_top in hojas:
+            df = leer_excel(evergreen, hoja)
+            for f in df.to_dict("records"):
+                empresa = texto(valor(f, df, "empresa_denue_crm", "empresa"))
+                if not empresa:
+                    continue
+                if not es_top:
+                    if booleano(f.get("en_top")):
+                        control_si += 1
+                        continue
+                ciudad = texto(f.get("ciudad"))
+                base = f"{norm_col(empresa)}|{norm_col(ciudad or '')}|{norm_col(texto(valor(f, df, 'razon_social')) or '')}"
+                k, n = base, 1
+                while k in usados:
+                    n += 1
+                    k = f"{base}|{n}"
+                usados.add(k)
+                filas.append({
+                    "id": str(uuid.uuid5(NS_PROSPECTOS, k)), "empresa": empresa,
+                    "razon_social": texto(f.get("razon_social")), "ciudad": ciudad,
+                    "subsegmento_estimado": texto(f.get("subsegmento_evergreen")),
+                    "lugar_top": entero(f.get("lugar")) if es_top else None, "en_top": es_top,
+                    "tipo": texto(f.get("tipo")), "idcliente": clave(f.get("idcliente_cuenta")),
+                    "giro": texto(f.get("giro")), "actividad": texto(f.get("actividad_scian")),
+                    "unidades": numero(f.get("flota_crm")), "personal_ciudad": texto(f.get("personal_est_en_ciudad")),
+                    "estados_presencia": texto(f.get("estados_con_presencia")), "municipio": texto(f.get("municipio")),
+                    "direccion": texto(f.get("direccion")), "telefono": telefono(f.get("telefono")),
+                    "correo": texto(f.get("correo")), "web": texto(f.get("web")), "fuente": texto(f.get("fuente")),
+                    "confianza_cruce": texto(f.get("confianza_cruce")), "nota": texto(f.get("nota")), "origen": "evergreen",
+                })
+        self.rest.borrar("prospectos", "origen=eq.evergreen")
+        self.rest.insertar("prospectos", filas)
+        top = sum(1 for x in filas if x["en_top"])
+        print(f"  prospectos: {len(filas)} (Top {top}); Universo con En Top = Sí: {control_si}"
+              + ("" if control_si == top else f"  AVISO diferencia {control_si - top}"))
+        self.bitacora("prospectos", evergreen.name, len(filas))
+        return filas
+
+
+def requests_quote(s: str) -> str:
+    from urllib.parse import quote
+
+    return quote(f'"{s}"', safe="")
+
+
+# ------------------------------------------------------------------ controles
+def controles(c: Carga, clientes, ventas, productos, prospectos, en_seco=False):
+    print("\n== Controles ==")
+    print(f"clientes: {len(clientes)} (esperado 38,145)")
+    if en_seco:
+        print(f"contactos: {c.rest.renglones.get('contactos_crm', 0)} (esperado 26,923)")
+        if prospectos:
+            print(f"prospectos Top Evergreen: {sum(1 for x in prospectos if x['en_top'])} (esperado 1,037)")
+    print(f"ventas (archivos de esta carga): {len(ventas)} (esperado sep–19 nov 50,010)")
+    cuentas = {x["cuenta"] for x in clientes if x["cuenta"]}
+    ids = {v["idcliente"] for v in ventas}
+    sin = ids - cuentas
+    print(f"cruce ventas.idcliente -> clientes.cuenta: {len(ids) - len(sin)}/{len(ids)} "
+          f"({100 * (len(ids) - len(sin)) / max(len(ids), 1):.1f}%)" + (f"  AVISO {len(sin)} sin cliente" if sin else ""))
+    piezas: dict[tuple[int, int], float] = {}
+    for v in ventas:
+        if v["segmento"] == "TYCMORS" and v["linea_negocio"] == "LlantaCamion" and v["subsegmento"] in SUBSEG_META:
+            piezas[(v["anio"], v["mes"])] = piezas.get((v["anio"], v["mes"]), 0) + (v["unidades"] or 0)
+    for (a, m), p in sorted(piezas.items()):
+        print(f"piezas universo meta {a}-{m:02d}: {p:,.0f}" + ("  (control 2,771)" if (a, m) == (2026, 9) else "")
+              + ("  (control 3,144)" if (a, m) == (2026, 10) else ""))
+    if productos:
+        prods = {v["producto"] for v in ventas if v["producto"]}
+        print(f"productos de ventas encontrados en catálogo: {len(prods & productos)}/{len(prods)}")
+    if prospectos and not en_seco:
+        ciudades = {x["ciudad"] for x in prospectos if x["ciudad"]}
+        sin_zona = c.rest.contar("prospectos", "zona=is.null")
+        print(f"prospectos: {len(prospectos)}; ciudades {len(ciudades)}; prospectos sin zona: {sin_zona}")
+        try:
+            sucs = c.rest._r("GET", "sucursales?select=ciudad").json()
+            norm = {norm_col(s["ciudad"] or "") for s in sucs}
+            sin_suc = sorted(ci for ci in ciudades if norm_col(ci) not in norm)
+            print(f"ciudades de prospectos sin sucursal: {len(sin_suc)} {sin_suc[:15]}")
+        except RuntimeError:
+            pass
+
+
+# ------------------------------------------------------------------ perfil (sin escribir)
+def perfil(carpeta: Path) -> None:
+    import pandas as pd
+
+    archivos = sorted(p for p in carpeta.iterdir() if p.is_file())
+    print("Archivos:", [p.name for p in archivos])
+    for p in archivos:
+        if p.suffix.lower() == ".xlsx":
+            hojas = pd.read_excel(p, sheet_name=None, header=None, nrows=1, dtype=str)
+            print(f"\n=== {p.name}: hojas {list(hojas)}")
+            for hoja, df in hojas.items():
+                # Solo la primera fila (encabezados); nunca renglones de datos.
+                print(f"  -- hoja {hoja!r}: fila 0 = {[str(x) for x in df.iloc[0].tolist()] if len(df) else []}")
+        elif p.suffix.lower() == ".csv":
+            df = pd.read_csv(p, dtype=str, encoding="utf-8-sig", nrows=200000)
+            print(f"\n=== {p.name}: {len(df)} renglones, columnas {list(df.columns)}")
+            describir(df)
+
+
+def describir(df) -> None:
+    for c in df.columns:
+        n = df[c].nunique(dropna=True)
+        txt = f"    {c}: {df[c].notna().sum()} no nulos, {n} distintos"
+        if n <= 40 and not any(p in norm_col(c) for p in PERSONALES):
+            txt += f" -> {sorted(map(str, df[c].dropna().unique()))}"
+        print(txt)
+
+
+# ------------------------------------------------------------------ main
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--entorno", choices=["dev", "prod"], help="obligatorio salvo con --en-seco")
+    ap.add_argument("--en-seco", action="store_true",
+                    help="lee y limpia los archivos sin conectarse a ninguna base; imprime conteos y controles")
+    ap.add_argument("--carpeta", required=True)
+    ap.add_argument("--perfil", action="store_true")
+    ap.add_argument("--solo", help="tablas a cargar separadas por coma (sucursales,zonas,productos,clientes,"
+                                   "contactos,ventas,hist,prospectos)")
+    a = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
+    carpeta = Path(a.carpeta)
+    if not carpeta.is_dir():
+        sys.exit(f"No existe la carpeta {carpeta}")
+    if a.perfil:
+        perfil(carpeta)
+        return
+
+    if a.en_seco:
+        # No se leen credenciales ni se abre conexión alguna.
+        c = Carga(SinBase(), "seco")
+        print("EN SECO: no se conecta a ninguna base.")
+    else:
+        if not a.entorno:
+            sys.exit("Falta --entorno dev|prod (o usa --en-seco)")
+        env = cargar_entorno(a.entorno)
+        sufijo = a.entorno.upper()
+        url = requerir(env, f"SUPABASE_URL_{sufijo}")
+        llave = requerir(env, f"SUPABASE_SERVICE_KEY_{sufijo}")
+        if a.entorno == "prod":
+            confirmar_produccion("CARGAR PRODUCCION")
+        c = Carga(Rest(url, llave), a.entorno)
+    solo = set((a.solo or "sucursales,zonas,productos,clientes,contactos,ventas,hist,prospectos").split(","))
+
+    evergreen = uno(carpeta, "Evergreen_Base_Clientes_TyCMORS*.xlsx")
+    crm, cont, cat = uno(carpeta, "CRM*.xlsx"), uno(carpeta, "CONTACTOS*.xlsx"), uno(carpeta, "CAT_Grupos*.xlsx")
+    zonas, ventas = uno(carpeta, "zonas.csv"), buscar(carpeta, "VENTAS_*.csv")
+
+    clientes_f, ventas_f, productos_f, prospectos_f = [], [], set(), []
+    if evergreen and "sucursales" in solo:
+        print("Cargando sucursales…"); c.sucursales(evergreen)
+    if zonas and "zonas" in solo:
+        print("Cargando zonas…"); c.zonas(zonas)
+    if cat and "productos" in solo:
+        print("Cargando productos…"); productos_f = c.productos(cat)
+    if crm and "clientes" in solo:
+        print("Cargando clientes…"); clientes_f = c.clientes(crm)
+    if cont and "contactos" in solo:
+        print("Cargando contactos…"); c.contactos(cont)
+    if ventas and "ventas" in solo:
+        print("Cargando ventas…"); ventas_f = c.ventas(ventas)
+    if evergreen and "hist" in solo:
+        print("Cargando histórico mensual…"); c.ventas_hist(evergreen)
+    if evergreen and "prospectos" in solo:
+        print("Cargando prospectos…"); prospectos_f = c.prospectos(evergreen)
+
+    if not a.en_seco:
+        print("Recalculando zonas…"); c.rest.rpc("recalcular_zonas")
+        print("Actualizando incorporación…"); n = c.rest.rpc("actualizar_incorporacion")
+        print(f"  expedientes revisados: {n}")
+
+    print("\n== Renglones " + ("leídos (en seco) ==" if a.en_seco else "cargados =="))
+    for tabla, archivo, n in c.resumen:
+        print(f"  {tabla:22} {n:>8,}  ({archivo})")
+    if clientes_f and ventas_f:
+        controles(c, clientes_f, ventas_f, productos_f, prospectos_f, a.en_seco)
+
+
+if __name__ == "__main__":
+    main()

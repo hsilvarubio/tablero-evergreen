@@ -37,6 +37,9 @@ Fecha de arranque: 16 dic 2026. Primera presentación: viernes 18 dic 2026. Entr
 | D-30 | Las cargas de datos se hacen con un script de Python en la laptop del Orquestador. La llave `service_role` vive solo en archivos `.env` locales, nunca en el repositorio ni en la página | Zero Trust |
 | D-31 | Los archivos fuente (Excel/CSV) viven fuera del repositorio, en `C:\Datos\CRM-beta\`. Ningún dato de clientes entra a Git | El repositorio es público |
 | D-32 | Una rama de Git por cola. `main` publica en GitHub Pages; solo el Orquestador hace merge y push a `main` | Cada push a main publica |
+| D-33 | El EDN puede buscar por nombre empresas de cualquier zona para registrar una interacción, sin ver contactos, saldos ni ventas. Si la empresa es de otra zona, la pantalla muestra "Esta empresa es de la zona X" y la cuenta sigue asignada al EDN de esa zona (D-13) | ARIA, 16 dic (revisión de seguridad de C-01) |
+| D-34 | Los roles `negociacion` y `coord_ca` leen clientes y ventas de todas las zonas (roles nacionales), siempre sin utilidad ni saldos | ARIA, 16 dic |
+| D-35 | Clientes y ventas se leen directo de la tabla con columnas bloqueadas (utilidad y saldos sin privilegio). Como todos entran con el rol de base `authenticated`, el margen y los saldos para admin, direccion, comercial y puente llegan solo por funciones que validan `rol_actual()` | ARIA, 16 dic; mínimo privilegio (D-25) |
 
 ## Riesgo a comunicar a Dirección
 

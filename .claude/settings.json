@@ -50,11 +50,8 @@
       "Read(./.env.dev)",
       "Edit(./.env.prod)",
       "Edit(./.env.dev)",
-      "Write(./.env.prod)",
-      "Write(./.env.dev)",
       "Read(C:/Datos/**)",
-      "Edit(C:/Datos/**)",
-      "Write(C:/Datos/**)"
+      "Edit(C:/Datos/**)"
     ]
   }
 }
