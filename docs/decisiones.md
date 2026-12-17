@@ -24,7 +24,7 @@ Fecha de arranque: 16 dic 2026. Primera presentación: viernes 18 dic 2026. Entr
 | D-17 | "Interacción" reemplaza a "visita". Tipos: Presencial, WhatsApp, Llamada, Reunión en línea. Se registra en una sola pantalla | Evergreen era demasiado complejo |
 | D-18 | El expediente pide solo lo esencial y no vuelve a pedir lo que trae el EDN. La fecha de primera compra y el estado "Incorporado" se calculan solos desde ventas | No duplicar captura |
 | D-19 | Solicitudes de corrección al CRM: lista cerrada de campos (ver modelo de datos). Llegan a la bandeja del administrador; se corrigen en el ERP y se actualizan en la siguiente carga | Fuente única: el ERP |
-| D-20 | Meta de 9,000 llantas/mes = piezas de Llanta Camión, segmento TYCMORS, solo subsegmentos MACRO TRANSPORTISTAS, GRANDES TRANSPORTISTAS, MEDIANOS TRANSPORTISTAS y CUENTAS MEDIANAS O REGIONALES. Fuera: hombres camión, pequeños, cuentas nacionales y mayoreo | Indicación del Orquestador |
+| D-20 | **Corregida (17 dic, Dirección):** la meta de 9,000 llantas/mes es de piezas de **Llanta Camión de todos los segmentos** (TYCMORS, CUENTAS NACIONALES, MAYOREO y los demás que vengan en ventas). Controles: sep 2026 = 5,078 y oct 2026 = 5,594. *Antes decía: solo TYCMORS en Macro, Grandes, Medianos y Cuentas medianas o regionales; ese universo ahora es el "Proyecto Pilar 1" (D-38)* | Dirección, vía ARIA, 17 dic |
 | D-21 | Se usan los 6 subsegmentos TYCMORS del ERP tal cual (CUENTAS MEDIANAS O REGIONALES es distinto de MEDIANOS TRANSPORTISTAS) | Fuente única: el ERP |
 | D-22 | El EDN de cada cliente se asigna por sucursal → ciudad → zona del EDN (catálogo). Mientras no esté la asignación de zonas, los clientes quedan "sin zona" | Asesor y Abreviacion del CRM no son confiables |
 | D-23 | El margen es la utilidad bruta con el costo de facturación (costo del inventario en ese momento), no costo de reposición. El tablero lo dice así | Así viene del ERP |
@@ -40,10 +40,15 @@ Fecha de arranque: 16 dic 2026. Primera presentación: viernes 18 dic 2026. Entr
 | D-33 | El EDN puede buscar por nombre empresas de cualquier zona para registrar una interacción, sin ver contactos, saldos ni ventas. Si la empresa es de otra zona, la pantalla muestra "Esta empresa es de la zona X" y la cuenta sigue asignada al EDN de esa zona (D-13) | ARIA, 16 dic (revisión de seguridad de C-01) |
 | D-34 | Los roles `negociacion` y `coord_ca` leen clientes y ventas de todas las zonas (roles nacionales), siempre sin utilidad ni saldos | ARIA, 16 dic |
 | D-35 | Clientes y ventas se leen directo de la tabla con columnas bloqueadas (utilidad y saldos sin privilegio). Como todos entran con el rol de base `authenticated`, el margen y los saldos para admin, direccion, comercial y puente llegan solo por funciones que validan `rol_actual()` | ARIA, 16 dic; mínimo privilegio (D-25) |
+| D-36 | Identificadores de Supabase verificados en el panel: **desarrollo** `crm-beta-dev` = `pjitaqtizaoajezcagwy`; **producción** `tablero-evergreen` = `evxxneqabbykdvcgqled`. Los scripts y las pruebas validan el identificador de `DB_URL_*` y `SUPABASE_URL_*` antes de conectar; migraciones y pruebas nunca se conectan a producción | Orquestador, 17 dic (los valores del prompt de arranque venían cruzados) |
+| D-37 | Las negociaciones de Evergreen no se migran; el equipo las vuelve a dar de alta en el CRM | ARIA, 17 dic |
+| D-38 | El tablero muestra dos niveles. **1. Llanta Camión total**: piezas contra la meta (tabla `metas`), clientes con venta, margen % (solo roles con margen) y desglose por segmento (solo admin, direccion, comercial y puente). **2. Proyecto Pilar 1**, aparte: TYCMORS en Macro, Grandes, Medianos y Cuentas medianas o regionales (controles sep 2,771 / oct 3,144), con tendencia mensual, tabla por subsegmento, mezcla Hankook/Goodyear/Económicas y embudo de cuentas nuevas. **No se compara contra 9,000.** `subsegmentos.cuenta_meta` significa "entra al Proyecto Pilar 1". El total no filtra por segmento ni subsegmento. El EDN sigue viendo solo su zona. La carga no filtra ventas | Dirección, vía ARIA, 17 dic |
 
 ## Riesgo a comunicar a Dirección
 
-Con la definición D-20, la base 2026 es de unas **2,900 llantas/mes** (ene–oct 2026; 2025 promedió ~3,550). La meta de 9,000 equivale a **triplicar** el volumen, no a +64% como dice el plan (que parte de 5,500). El tablero toma la meta de una tabla configurable, así que no bloquea el desarrollo, pero conviene confirmarlo con Salomón antes de presentar.
+Con la definición original de D-20 (hoy el Proyecto Pilar 1, D-38), la base 2026 es de unas **2,900 llantas/mes** (ene–oct 2026; 2025 promedió ~3,550). La meta de 9,000 equivale a **triplicar** el volumen, no a +64% como dice el plan (que parte de 5,500). El tablero toma la meta de una tabla configurable, así que no bloquea el desarrollo, pero conviene confirmarlo con Salomón antes de presentar.
+
+**Actualización 17 dic (D-20 corregida):** con Llanta Camión de todos los segmentos, la base es de **5,078 (sep) y 5,594 (oct)** piezas al mes. La meta de 9,000 equivale a +61–77%, más cerca del +64% del plan.
 
 ## Pendientes del Orquestador
 
