@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Admin · usuarios, roles y cargas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#1F5FAF}a:hover{color:#123E75}
+.nav a{color:#C9D3E0;text-decoration:none;padding:8px 12px;border-radius:6px;font-size:14px;font-weight:500}
+.nav a.on{color:#fff;background:#24344F}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.btn{display:inline-block;font:600 13px Inter,sans-serif;padding:8px 12px;border-radius:8px;border:1px solid #C9D0DB;background:#fff;color:#0F1B2D;text-decoration:none;cursor:pointer;white-space:nowrap}
+.card{background:#fff;border:1px solid #DDE2EA;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-weight:600;color:#5B6676;padding:9px 12px;border-bottom:1px solid #DDE2EA;background:#F8F9FB}
+.t td{padding:9px 12px;border-bottom:1px solid #EEF1F5;vertical-align:middle}
+.t tbody tr:last-child td{border-bottom:none}
+.up{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #EEF1F5;font-size:13px}
+</style>
+</helmet>
+<div style="min-height:1060px;background:#F4F5F7;font-family:Inter,sans-serif;color:#0F1B2D">
+  <header style="background:#0F1B2D;padding:0 24px">
+    <div style="max-width:1360px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:16px;min-height:60px">
+      <div style="font:700 18px 'Exo 2',sans-serif;color:#fff;letter-spacing:.5px">LLYASA <span style="color:#F2A0AC;font-weight:600">· Plan de Choque</span></div>
+      <nav class="nav" style="display:flex;flex-wrap:wrap;gap:4px;flex:1">
+        <a href="Tablero.dc.html">Tablero</a><a href="AgendaHR.dc.html">Agenda</a><a href="Clientes.dc.html">Clientes</a><a href="Incorporacion.dc.html">Incorporación</a><a href="Negociaciones.dc.html">Negociaciones</a><a class="on" href="Admin.dc.html">Admin</a>
+      </nav>
+      <div style="color:#C9D3E0;font-size:13px">Héctor Silva · Administrador</div>
+    </div>
+  </header>
+  <main style="max-width:1360px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:16px">
+    <h1 style="margin:0;font:700 26px 'Exo 2',sans-serif">Administración</h1>
+    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+      <div class="card" style="flex:999 1 640px;min-width:0">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">
+          <h2 style="margin:0;font:700 18px 'Exo 2',sans-serif">Usuarios y roles</h2>
+          <a class="btn" href="Admin.dc.html" style="background:#C8102E;border-color:#C8102E;color:#fff">+ Alta de usuario</a>
+        </div>
+        <div style="font-size:12px;color:#5B6676">Solo el administrador da de alta usuarios @llyasa.com con contraseña temporal; cada quien la cambia en su primer ingreso. No hay registro público.</div>
+        <div style="overflow-x:auto">
+        <table class="t" style="min-width:720px">
+          <thead><tr><th scope="col" style="width:22%">Nombre</th><th scope="col" style="width:24%">Correo</th><th scope="col" style="width:22%">Rol</th><th scope="col" style="width:14%">Zona</th><th scope="col" style="width:18%">Estado</th></tr></thead>
+          <tbody>
+            <tr><th scope="row" style="text-align:left;font-weight:600">Salomón Sabag</th><td>ssabag@llyasa.com</td><td>Dirección</td><td>Todas</td><td><span class="chip" style="background:#E3F3EA;color:#17603A">Activo</span></td></tr>
+            <tr><th scope="row" style="text-align:left;font-weight:600">José Gándara</th><td>jgandara@llyasa.com</td><td>Dirección</td><td>Todas</td><td><span class="chip" style="background:#E3F3EA;color:#17603A">Activo</span></td></tr>
+            <tr><th scope="row" style="text-align:left;font-weight:600">Armando Villanueva</th><td>avillanueva@llyasa.com</td><td>Gerente Comercial</td><td>Todas</td><td><span class="chip" style="background:#E3F3EA;color:#17603A">Activo</span></td></tr>
+            <tr><th scope="row" style="text-align:left;font-weight:600">Héctor Real</th><td>hreal@llyasa.com</td><td>Puente de incorporación</td><td>Todas</td><td><span class="chip" style="background:#E3F3EA;color:#17603A">Activo</span></td></tr>
+            <tr><th scope="row" style="text-align:left;font-weight:600">Ilse R.</th><td>ilse@llyasa.com</td><td>Responsable de negociación</td><td>Todas</td><td><span class="chip" style="background:#FBF0D6;color:#7A5300">Debe cambiar contraseña</span></td></tr>
+            <tr><th scope="row" style="text-align:left;font-weight:600">Edgar Soto</th><td>esoto@llyasa.com</td><td>EDN</td><td>CDJ</td><td><span class="chip" style="background:#E3F3EA;color:#17603A">Activo</span></td></tr>
+            <tr><th scope="row" style="text-align:left;font-weight:600">Israel</th><td>israel@llyasa.com</td><td>Coordinador Centro de Atención</td><td>Todas</td><td><span class="chip" style="background:#E3F3EA;color:#17603A">Activo</span></td></tr>
+          </tbody>
+        </table>
+        </div>
+        <div style="font-size:12px;color:#5B6676">Correos de ejemplo. Los EDN ven su zona; Dirección, Comercial y Héctor Real ven todo; Israel ve sus entregas y la consulta de clientes.</div>
+      </div>
+      <div style="flex:1 1 380px;display:flex;flex-direction:column;gap:16px">
+        <div class="card" style="gap:0">
+          <h2 style="margin:0 0 6px;font:700 18px 'Exo 2',sans-serif">Cargas de datos</h2>
+          <div style="font-size:12px;color:#5B6676;padding-bottom:8px">Archivos de Excel o CSV. Cada carga reemplaza la anterior y queda registrada.</div>
+          <div class="up"><span><b>Ventas</b><br><span style="color:#5B6676">15 dic · 48,210 renglones</span></span><a class="btn" href="Admin.dc.html">Subir archivo</a></div>
+          <div class="up"><span><b>Clientes CRM</b><br><span style="color:#5B6676">15 dic · 3,904 clientes</span></span><a class="btn" href="Admin.dc.html">Subir archivo</a></div>
+          <div class="up"><span><b>Contactos</b><br><span style="color:#5B6676">15 dic · 6,118 contactos</span></span><a class="btn" href="Admin.dc.html">Subir archivo</a></div>
+          <div class="up"><span><b>Situación de crédito</b><br><span style="color:#A10D25">sin cargar</span></span><a class="btn" href="Admin.dc.html">Subir archivo</a></div>
+        </div>
+        <div class="card" style="gap:0">
+          <h2 style="margin:0 0 6px;font:700 18px 'Exo 2',sans-serif">Solicitudes de corrección <span class="chip" style="background:#FBE4E7;color:#A10D25">3</span></h2>
+          <div class="up"><span><b>Fletes Tapatíos</b> · subsegmento debe ser Grande<br><span style="color:#5B6676">Saul Ibañez · 15 dic</span></span><a class="btn" href="Admin.dc.html">Marcar corregido</a></div>
+          <div class="up"><span><b>Mudanzas y Carga Sonora</b> · teléfono del contacto<br><span style="color:#5B6676">Angel Theriot · 14 dic</span></span><a class="btn" href="Admin.dc.html">Marcar corregido</a></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1060}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

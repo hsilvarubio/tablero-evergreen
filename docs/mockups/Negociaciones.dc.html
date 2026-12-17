@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Negociaciones</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#1F5FAF}a:hover{color:#123E75}
+.nav a{color:#C9D3E0;text-decoration:none;padding:8px 12px;border-radius:6px;font-size:14px;font-weight:500}
+.nav a.on{color:#fff;background:#24344F}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.btn{display:inline-block;font:600 14px Inter,sans-serif;padding:10px 16px;border-radius:8px;border:1px solid #C9D0DB;background:#fff;color:#0F1B2D;text-decoration:none;cursor:pointer}
+.kpi{background:#fff;border:1px solid #DDE2EA;border-radius:10px;padding:14px 16px}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-weight:600;color:#5B6676;padding:10px 12px;border-bottom:1px solid #DDE2EA;background:#F8F9FB}
+.t td{padding:10px 12px;border-bottom:1px solid #EEF1F5;vertical-align:top}
+.t tbody tr:last-child td{border-bottom:none}
+label{font-size:12px;font-weight:600;color:#5B6676;display:flex;flex-direction:column;gap:4px}
+input,select{font:14px Inter,sans-serif;padding:9px 10px;border:1px solid #C9D0DB;border-radius:8px;background:#fff;color:#0F1B2D;width:100%;box-sizing:border-box}
+</style>
+</helmet>
+<div style="min-height:980px;background:#F4F5F7;font-family:Inter,sans-serif;color:#0F1B2D">
+  <header style="background:#0F1B2D;padding:0 24px">
+    <div style="max-width:1360px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:16px;min-height:60px">
+      <div style="font:700 18px 'Exo 2',sans-serif;color:#fff;letter-spacing:.5px">LLYASA <span style="color:#F2A0AC;font-weight:600">· Plan de Choque</span></div>
+      <nav class="nav" style="display:flex;flex-wrap:wrap;gap:4px;flex:1">
+        <a href="Tablero.dc.html">Tablero</a><a href="AgendaHR.dc.html">Agenda</a><a href="Clientes.dc.html">Clientes</a><a href="Incorporacion.dc.html">Incorporación</a><a class="on" href="Negociaciones.dc.html">Negociaciones</a><a href="Admin.dc.html">Admin</a>
+      </nav>
+      <div style="color:#C9D3E0;font-size:13px">Héctor Real · Ejecutivo Centralizado TYCMORS</div>
+    </div>
+  </header>
+  <main style="max-width:1360px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:16px">
+    <div>
+      <h1 style="margin:0;font:700 26px 'Exo 2',sans-serif">Operaciones en negociación</h1>
+      <div style="font-size:13px;color:#5B6676;margin-top:4px">Operaciones grandes que trae Héctor Real con ejecutivos, de clientes de la lista objetivo o de fuera. Volumen en llantas de camión.</div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+      <div class="kpi"><div style="font-size:12px;color:#5B6676;font-weight:600">Operaciones abiertas</div><div style="font:700 26px 'Exo 2',sans-serif">4</div><div style="font-size:12px;color:#5B6676">cotización enviada o en negociación</div></div>
+      <div class="kpi"><div style="font-size:12px;color:#5B6676;font-weight:600">Llantas en negociación</div><div style="font:700 26px 'Exo 2',sans-serif">215</div><div style="font-size:12px;color:#5B6676">potencial de corto plazo</div></div>
+      <div class="kpi"><div style="font-size:12px;color:#5B6676;font-weight:600">Sin movimiento 5+ días</div><div style="font:700 26px 'Exo 2',sans-serif;color:#A10D25">1</div><div style="font-size:12px;color:#5B6676">aparece en la agenda</div></div>
+      <div class="kpi"><div style="font-size:12px;color:#5B6676;font-weight:600">Ganadas en diciembre</div><div style="font:700 26px 'Exo 2',sans-serif">1</div><div style="font-size:12px;color:#5B6676">61 llantas</div></div>
+    </div>
+    <div style="background:#fff;border:1px solid #DDE2EA;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:12px">
+      <h2 style="margin:0;font:700 17px 'Exo 2',sans-serif">Registrar operación</h2>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+        <label>Cliente<input placeholder="Escribe o elige de la lista"></label>
+        <label>Volumen (llantas de camión)<input placeholder="0"></label>
+        <label>Responsable del seguimiento<select><option>Héctor R.</option><option>Ilse R.</option><option>Gladys A.</option></select></label>
+        <label>Contacto del cliente<input placeholder="Nombre y puesto"></label>
+        <label>No. de guía de la cotización<input></label>
+        <label>Estatus<select><option>En negociación</option><option>Cotización enviada</option><option>Ganada</option><option>Perdida</option></select></label>
+        <label style="grid-column:span 2">Notas<input placeholder="Opcional"></label>
+      </div>
+      <a class="btn" href="Negociaciones.dc.html" style="align-self:flex-start;background:#C8102E;border-color:#C8102E;color:#fff">Registrar</a>
+    </div>
+    <div style="background:#fff;border:1px solid #DDE2EA;border-radius:10px;overflow-x:auto">
+      <table class="t" style="min-width:900px">
+        <thead><tr><th scope="col" style="width:22%">Cliente</th><th scope="col" style="width:8%;text-align:right">Llantas</th><th scope="col" style="width:11%">Responsable</th><th scope="col" style="width:13%">Contacto</th><th scope="col" style="width:13%">Estatus</th><th scope="col" style="width:10%">Últ. movimiento</th><th scope="col" style="width:23%">Notas</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" style="text-align:left;font-weight:600">Transportadora de Fertilizantes<div style="font-weight:400;font-size:12px;color:#5B6676">fuera de la lista objetivo</div></th><td style="text-align:right">35</td><td>Gladys A.</td><td>Manuel Durán</td><td><span class="chip" style="background:#FBF0D6;color:#7A5300">En negociación</span></td><td>11 dic</td><td>35 llantas con pago vía programa de rebates</td></tr>
+          <tr><th scope="row" style="text-align:left;font-weight:600">Autotransporte Durango Norte</th><td style="text-align:right">60</td><td>Héctor R.</td><td>Ricardo</td><td><span class="chip" style="background:#FBF0D6;color:#7A5300">En negociación</span></td><td style="color:#A10D25;font-weight:600">9 dic · 7 días</td><td><br></td></tr>
+          <tr><th scope="row" style="text-align:left;font-weight:600">Transportes Regios del Norte</th><td style="text-align:right">60</td><td>Héctor R.</td><td>Lic. Garza</td><td><span class="chip" style="background:#E3EDFA;color:#1A4F93">Cotización enviada</span></td><td>14 dic</td><td>Ligado a su expediente de incorporación</td></tr>
+          <tr><th scope="row" style="text-align:left;font-weight:600">Fletes del Puerto</th><td style="text-align:right">60</td><td>Ilse R.</td><td>Ing. Pérez</td><td><span class="chip" style="background:#E3EDFA;color:#1A4F93">Cotización enviada</span></td><td>15 dic</td><td><br></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

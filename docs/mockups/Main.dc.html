@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>EDN · Inicio</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#1F5FAF}a:hover{color:#123E75}
+.chip{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px}
+.task{display:flex;gap:12px;padding:12px 14px;background:#fff;border:1px solid #DDE2EA;border-radius:12px;text-decoration:none;color:#0F1B2D}
+.num{flex:0 0 24px;height:24px;border-radius:12px;background:#0F1B2D;color:#fff;font:700 12px 'Exo 2',sans-serif;display:flex;align-items:center;justify-content:center}
+.mini{background:#fff;border:1px solid #DDE2EA;border-radius:12px;padding:10px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:#4A5566;text-decoration:none;min-height:44px;justify-content:center}
+</style>
+</helmet>
+<div style="width:390px;height:1180px;box-sizing:border-box;background:#F4F5F7;font-family:Inter,sans-serif;color:#0F1B2D;display:flex;flex-direction:column;position:relative">
+  <div style="background:#0F1B2D;color:#fff;padding:20px 18px 18px;display:flex;flex-direction:column;gap:4px">
+    <div style="font:700 13px 'Exo 2',sans-serif;letter-spacing:.6px;color:#F2A0AC">LLYASA · PLAN DE CHOQUE</div>
+    <h1 style="margin:0;font:700 24px 'Exo 2',sans-serif">Hola, Edgar</h1>
+    <div style="font-size:13px;color:#C9D3E0">EDN Ciudad Juárez · miércoles 16 dic</div>
+  </div>
+  <div style="margin:16px 16px 0;background:#fff;border:1px solid #DDE2EA;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline">
+      <h2 style="margin:0;font:700 17px 'Exo 2',sans-serif">Mi avance de diciembre</h2>
+      <span style="font-size:12px;color:#5B6676">año: 7 de 36</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:13px"><span>Cuentas nuevas (1ª compra)</span><b>1 de 3</b></div>
+    <div style="height:10px;background:#EEF1F5;border-radius:5px"><div style="width:33%;height:10px;background:#C8102E;border-radius:5px"></div></div>
+    <div style="font-size:12px;color:#7A5300;font-weight:600">Te faltan 2 en 11 días hábiles: Fletes Paso Norte ya está en Conexión CA.</div>
+  </div>
+  <div style="padding:10px 16px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+    <div class="mini"><div style="font-size:11px;color:#5B6676;font-weight:600">1er contacto sem.</div><div style="font:700 22px 'Exo 2',sans-serif">2</div></div>
+    <div class="mini"><div style="font-size:11px;color:#5B6676;font-weight:600">Interacciones sem.</div><div style="font:700 22px 'Exo 2',sans-serif">6</div></div>
+    <div class="mini"><div style="font-size:11px;color:#5B6676;font-weight:600">Llantas ctas. nuevas</div><div style="font:700 22px 'Exo 2',sans-serif">310</div></div>
+  </div>
+  <div style="margin:12px 16px 0;background:#E3EDFA;border:1px solid #B9D0EE;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px">
+    <div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;color:#1A4F93">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5z"></path></svg>
+      Retro de la IA
+    </div>
+    <div style="font-size:13px;line-height:1.45">En Transportes del Bravo registraste al jefe de taller, pero no a quien decide la compra. Pregunta por el gerente de mantenimiento o el dueño de la flota.</div>
+  </div>
+  <div style="padding:16px 16px 0;display:flex;justify-content:space-between;align-items:baseline">
+    <h2 style="margin:0;font:700 18px 'Exo 2',sans-serif">Hoy te toca</h2>
+    <span style="font-size:12px;color:#5B6676">por prioridad</span>
+  </div>
+  <div style="padding:10px 16px 0;display:flex;flex-direction:column;gap:8px">
+    <a class="task" href="Visita.dc.html">
+      <div class="num">1</div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:3px">
+        <div style="font-size:12px;font-weight:700;color:#A10D25">Confirmar presentación con Héctor Real</div>
+        <div style="font-weight:600;font-size:14px">Transportes Ruiz del Norte</div>
+        <div><span class="chip" style="background:#FBF0D6;color:#7A5300">en los próximos 3 días</span></div>
+      </div>
+    </a>
+    <a class="task" href="Visita.dc.html">
+      <div class="num">2</div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:3px">
+        <div style="font-size:12px;font-weight:700;color:#A10D25">Pasar a Héctor Real (ya hay interlocutor)</div>
+        <div style="font-weight:600;font-size:14px">Fletes Sierra Juárez</div>
+      </div>
+    </a>
+    <a class="task" href="Visita.dc.html">
+      <div class="num">3</div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:3px">
+        <div style="font-size:12px;font-weight:700;color:#5B6676">Compromiso vencido · enviar ficha técnica</div>
+        <div style="font-weight:600;font-size:14px">Logística Samalayuca</div>
+      </div>
+    </a>
+    <a class="task" href="Visita.dc.html">
+      <div class="num">4</div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:3px">
+        <div style="font-size:12px;font-weight:700;color:#5B6676">Recuperar cliente con caída</div>
+        <div style="font-weight:600;font-size:14px">Transportes Juárez Oriente</div>
+        <div><span class="chip" style="background:#FBE4E7;color:#A10D25">compra 45% vs 2025</span></div>
+      </div>
+    </a>
+    <a class="task" href="Visita.dc.html">
+      <div class="num">5</div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:3px">
+        <div style="font-size:12px;font-weight:700;color:#5B6676">Primer acercamiento · lista objetivo</div>
+        <div style="font-weight:600;font-size:14px">Carga Pesada Fronteriza <span style="font-weight:400;color:#5B6676">· Macro</span></div>
+      </div>
+    </a>
+  </div>
+  <div style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #DDE2EA;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 8px 14px">
+    <a class="tab" href="Main.dc.html" style="color:#C8102E;font-weight:700">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"></path></svg>Inicio</a>
+    <a class="tab" href="Visita.dc.html">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg>Interacción</a>
+    <a class="tab" href="Clientes.dc.html">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="M20 20l-4.5-4.5"></path></svg>Clientes</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

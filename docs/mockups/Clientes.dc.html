@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Consulta de clientes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#1F5FAF}a:hover{color:#123E75}
+.nav a{color:#C9D3E0;text-decoration:none;padding:8px 12px;border-radius:6px;font-size:14px;font-weight:500}
+.nav a.on{color:#fff;background:#24344F}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.btn{display:inline-block;font:600 14px Inter,sans-serif;padding:10px 16px;border-radius:8px;border:1px solid #C9D0DB;background:#fff;color:#0F1B2D;text-decoration:none;cursor:pointer}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-weight:600;color:#5B6676;padding:10px 12px;border-bottom:1px solid #DDE2EA;background:#F8F9FB}
+.t td{padding:10px 12px;border-bottom:1px solid #EEF1F5;color:#0F1B2D}
+.t tbody tr:last-child td{border-bottom:none}
+input,select{font:14px Inter,sans-serif;padding:9px 10px;border:1px solid #C9D0DB;border-radius:8px;background:#fff;color:#0F1B2D;box-sizing:border-box}
+</style>
+</helmet>
+<div style="min-height:960px;background:#F4F5F7;font-family:Inter,sans-serif;color:#0F1B2D">
+  <header style="background:#0F1B2D;padding:0 24px">
+    <div style="max-width:1360px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:16px;min-height:60px">
+      <div style="font:700 18px 'Exo 2',sans-serif;color:#fff;letter-spacing:.5px">LLYASA <span style="color:#F2A0AC;font-weight:600">· Plan de Choque</span></div>
+      <nav class="nav" style="display:flex;flex-wrap:wrap;gap:4px;flex:1">
+        <a href="Tablero.dc.html">Tablero</a><a href="AgendaHR.dc.html">Agenda</a><a class="on" href="Clientes.dc.html">Clientes</a><a href="Incorporacion.dc.html">Incorporación</a><a href="Negociaciones.dc.html">Negociaciones</a><a href="Admin.dc.html">Admin</a>
+      </nav>
+      <div style="color:#C9D3E0;font-size:13px">Héctor Real · Ejecutivo Centralizado TYCMORS</div>
+    </div>
+  </header>
+  <main style="max-width:1360px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px">
+      <div>
+        <h1 style="margin:0;font:700 26px 'Exo 2',sans-serif">Clientes y prospectos</h1>
+        <div style="font-size:13px;color:#5B6676;margin-top:4px">Clientes del CRM cargados el 15 dic (solo lectura) y prospectos dados de alta aquí</div>
+      </div>
+      <a class="btn" href="Visita.dc.html" style="background:#C8102E;border-color:#C8102E;color:#fff">+ Nuevo prospecto</a>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">
+      <input aria-label="Buscar" placeholder="Buscar por nombre, No. CRM o contacto" style="flex:1 1 320px">
+      <select aria-label="Plaza"><option>Plaza: todas</option></select>
+      <select aria-label="Subsegmento"><option>Subsegmento: todos</option></select>
+      <select aria-label="EDN"><option>EDN: todos</option></select>
+      <select aria-label="Tipo"><option>Tipo: clientes y prospectos</option></select>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+      <div style="flex:999 1 640px;min-width:0;background:#fff;border:1px solid #DDE2EA;border-radius:10px;overflow-x:auto">
+        <table class="t" style="min-width:760px">
+          <thead><tr>
+            <th scope="col" style="width:10%">No. CRM</th><th scope="col" style="width:26%">Cliente</th><th scope="col" style="width:12%">Subsegmento</th><th scope="col" style="width:11%">Plaza</th><th scope="col" style="width:13%">EDN</th><th scope="col" style="width:8%;text-align:right">Unid.</th><th scope="col" style="width:20%">Situación</th>
+          </tr></thead>
+          <tbody>
+            <tr style="background:#F2F6FC"><td>40218</td><th scope="row" style="text-align:left;font-weight:600">Fletes Paso Norte</th><td>Grande</td><td>Cd. Juárez</td><td>Edgar Soto</td><td style="text-align:right">85</td><td><span class="chip" style="background:#E3EDFA;color:#1A4F93">En incorporación · etapa 4</span></td></tr>
+            <tr><td>31107</td><th scope="row" style="text-align:left;font-weight:600">Transportes Juárez Oriente</th><td>Grande</td><td>Cd. Juárez</td><td>Edgar Soto</td><td style="text-align:right">120</td><td><span class="chip" style="background:#FBE4E7;color:#A10D25">Caída: 45% vs 2025</span></td></tr>
+            <tr><td>—</td><th scope="row" style="text-align:left;font-weight:600">Carga Pesada Fronteriza</th><td>Macro</td><td>Cd. Juárez</td><td>Edgar Soto</td><td style="text-align:right">260</td><td><span class="chip" style="background:#EEF1F5;color:#4A5566">Prospecto · sin interacción</span></td></tr>
+            <tr><td>28840</td><th scope="row" style="text-align:left;font-weight:600">Autotransportes del Yaqui</th><td>Mediano</td><td>Cd. Obregón</td><td>Angel Theriot</td><td style="text-align:right">28</td><td><span class="chip" style="background:#E3F3EA;color:#17603A">Activo · compra mensual</span></td></tr>
+            <tr><td>—</td><th scope="row" style="text-align:left;font-weight:600">Logística Huasteca</th><td>Mediano</td><td>Veracruz</td><td>Omar Grimaldo</td><td style="text-align:right">40</td><td><span class="chip" style="background:#FBF0D6;color:#7A5300">Prospecto · en seguimiento</span></td></tr>
+            <tr><td>35512</td><th scope="row" style="text-align:left;font-weight:600">Transportes Regios del Norte</th><td>Macro</td><td>Monterrey</td><td>Ramiro Miranda</td><td style="text-align:right">310</td><td><span class="chip" style="background:#E3EDFA;color:#1A4F93">En negociación · 60 llantas</span></td></tr>
+            <tr><td>19903</td><th scope="row" style="text-align:left;font-weight:600">Fletes Tapatíos</th><td>Grande</td><td>Guadalajara</td><td>Saul Ibañez</td><td style="text-align:right">74</td><td><span class="chip" style="background:#E3F3EA;color:#17603A">Activo · compra mensual</span></td></tr>
+            <tr><td>22671</td><th scope="row" style="text-align:left;font-weight:600">Mudanzas y Carga Sonora</th><td>Mediano</td><td>Cd. Obregón</td><td>Angel Theriot</td><td style="text-align:right">19</td><td><span class="chip" style="background:#FBE4E7;color:#A10D25">Sin compra hace 4 meses</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <aside style="flex:1 1 360px;background:#fff;border:1px solid #DDE2EA;border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:14px">
+        <div>
+          <div style="font-size:12px;color:#5B6676;font-weight:600">No. CRM 40218 · Cliente</div>
+          <h2 style="margin:2px 0 6px;font:700 21px 'Exo 2',sans-serif">Fletes Paso Norte</h2>
+          <div style="display:flex;flex-wrap:wrap;gap:6px"><span class="chip" style="background:#EEF1F5;color:#4A5566">Grande · 85 unidades</span><span class="chip" style="background:#EEF1F5;color:#4A5566">Cd. Juárez · Suc. Juárez Las Torres</span><span class="chip" style="background:#EEF1F5;color:#4A5566">Región Norte</span></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;font-size:13px">
+          <div><div style="color:#5B6676;font-size:12px">EDN asignado</div><b>Edgar Soto</b></div>
+          <div><div style="color:#5B6676;font-size:12px">Crédito</div><b>En revisión</b></div>
+          <div><div style="color:#5B6676;font-size:12px">Compra 2026</div><b>Sin compras</b></div>
+          <div><div style="color:#5B6676;font-size:12px">Expediente</div><a href="Expediente.dc.html">Etapa 4 · Conexión CA</a></div>
+        </div>
+        <div style="border-top:1px solid #EEF1F5;padding-top:12px;display:flex;flex-direction:column;gap:8px">
+          <div style="font:700 15px 'Exo 2',sans-serif">Contactos</div>
+          <div style="font-size:13px"><b>Ing. Raúl Mendoza</b> · Gerente de Flota<br><span style="color:#5B6676">656 *** 1234 · rmendoza@pasonorte.mx</span></div>
+          <div style="font-size:13px"><b>Lic. Sofía Treviño</b> · Directora General (decide)<br><span style="color:#5B6676">656 *** 9810</span></div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid #EEF1F5;padding-top:12px">
+          <a class="btn" href="Visita.dc.html">Registrar interacción</a>
+          <a class="btn" href="Admin.dc.html">Solicitar corrección de datos</a>
+        </div>
+        <div style="font-size:12px;color:#5B6676;line-height:1.4">Los datos del CRM no se editan aquí: la solicitud llega al administrador, se corrige en el ERP y se actualiza en la siguiente carga.</div>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

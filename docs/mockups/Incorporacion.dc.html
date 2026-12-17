@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Incorporación · etapas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#1F5FAF}a:hover{color:#123E75}
+.nav a{color:#C9D3E0;text-decoration:none;padding:8px 12px;border-radius:6px;font-size:14px;font-weight:500}
+.nav a.on{color:#fff;background:#24344F}
+.chip{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;white-space:nowrap}
+.col{background:#E9ECF1;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.ch{display:flex;justify-content:space-between;align-items:baseline;font:700 14px 'Exo 2',sans-serif;padding:2px 4px 4px}
+.ch span{font:600 12px Inter,sans-serif;color:#5B6676}
+.cd{display:block;background:#fff;border:1px solid #DDE2EA;border-radius:8px;padding:10px;text-decoration:none;color:#0F1B2D;font-size:12px;line-height:1.4}
+.cd b{font-size:13px;display:block}
+.kpi{background:#fff;border:1px solid #DDE2EA;border-radius:10px;padding:12px 14px}
+select{font:14px Inter,sans-serif;padding:9px 10px;border:1px solid #C9D0DB;border-radius:8px;background:#fff;color:#0F1B2D}
+</style>
+</helmet>
+<div style="min-height:1000px;background:#F4F5F7;font-family:Inter,sans-serif;color:#0F1B2D">
+  <header style="background:#0F1B2D;padding:0 24px">
+    <div style="max-width:1360px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:16px;min-height:60px">
+      <div style="font:700 18px 'Exo 2',sans-serif;color:#fff;letter-spacing:.5px">LLYASA <span style="color:#F2A0AC;font-weight:600">· Plan de Choque</span></div>
+      <nav class="nav" style="display:flex;flex-wrap:wrap;gap:4px;flex:1">
+        <a href="Tablero.dc.html">Tablero</a><a href="AgendaHR.dc.html">Agenda</a><a href="Clientes.dc.html">Clientes</a><a class="on" href="Incorporacion.dc.html">Incorporación</a><a href="Negociaciones.dc.html">Negociaciones</a><a href="Admin.dc.html">Admin</a>
+      </nav>
+      <div style="color:#C9D3E0;font-size:13px">Héctor Real · Ejecutivo Centralizado TYCMORS</div>
+    </div>
+  </header>
+  <main style="max-width:1360px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px">
+      <div>
+        <h1 style="margin:0;font:700 26px 'Exo 2',sans-serif">Incorporación de clientes</h1>
+        <div style="font-size:13px;color:#5B6676;margin-top:4px">El EDN abre la puerta; Héctor Real lleva al cliente hasta la venta consistente</div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <select aria-label="Zona"><option>Zona: todas</option></select>
+        <select aria-label="EDN"><option>EDN: todos</option></select>
+        <select aria-label="Subsegmento"><option>Subsegmento: todos</option></select>
+        <select aria-label="Estado"><option>Estado: Activos</option><option>Pausados</option><option>Perdidos</option></select>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+      <div class="kpi"><div style="font-size:12px;color:#5B6676;font-weight:600">Prospectos con interacción</div><div style="font:700 24px 'Exo 2',sans-serif">214 <span style="font-size:14px;color:#5B6676">/ 500</span></div><div style="height:6px;background:#EEF1F5;border-radius:3px;margin-top:6px"><div style="width:43%;height:6px;background:#1F5FAF;border-radius:3px"></div></div></div>
+      <div class="kpi"><div style="font-size:12px;color:#5B6676;font-weight:600">Llegaron a propuesta</div><div style="font:700 24px 'Exo 2',sans-serif">61 <span style="font-size:14px;color:#5B6676">/ 400</span></div><div style="height:6px;background:#EEF1F5;border-radius:3px;margin-top:6px"><div style="width:15%;height:6px;background:#1F5FAF;border-radius:3px"></div></div></div>
+      <div class="kpi"><div style="font-size:12px;color:#5B6676;font-weight:600">Cuentas ganadas (1ª compra)</div><div style="font:700 24px 'Exo 2',sans-serif">18 <span style="font-size:14px;color:#5B6676">/ 180</span></div><div style="height:6px;background:#EEF1F5;border-radius:3px;margin-top:6px"><div style="width:10%;height:6px;background:#C8102E;border-radius:3px"></div></div></div>
+      <div class="kpi"><div style="font-size:12px;color:#5B6676;font-weight:600">Días promedio en etapa</div><div style="font:700 24px 'Exo 2',sans-serif">9.4</div><div style="font-size:12px;color:#5B6676">más lenta: Propuesta (16 días)</div></div>
+    </div>
+    <div style="overflow-x:auto">
+      <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;min-width:1180px;align-items:start">
+        <div class="col" style="background:#FBE9EC">
+          <div class="ch">Por tomar <span>3</span></div>
+          <a class="cd" href="Expediente.dc.html"><b>Fletes Paso Norte</b>Grande · Edgar Soto<br><span class="chip" style="background:#FBE4E7;color:#A10D25">esperando 4 días</span></a>
+          <a class="cd" href="Expediente.dc.html"><b>Logística Huasteca</b>Mediano · Omar Grimaldo<br><span class="chip" style="background:#EEF1F5;color:#4A5566">2 días</span></a>
+          <a class="cd" href="Expediente.dc.html"><b>Transp. Cerro de la Silla</b>Grande · Ramiro Miranda<br><span class="chip" style="background:#EEF1F5;color:#4A5566">hoy</span></a>
+        </div>
+        <div class="col">
+          <div class="ch">1. Presentación <span>4</span></div>
+          <a class="cd" href="Expediente.dc.html"><b>Autotransportes del Yaqui</b>Mediano · Angel Theriot<br><span class="chip" style="background:#E3EDFA;color:#1A4F93">Agendada · hoy</span></a>
+          <a class="cd" href="Expediente.dc.html"><b>Transportes Ruiz del Norte</b>Mediano · Edgar Soto<br><span class="chip" style="background:#FBF0D6;color:#7A5300">Falta resultado</span></a>
+          <a class="cd" href="Expediente.dc.html"><b>Fletes Tapatíos Express</b>Grande · Saul Ibañez<br><span class="chip" style="background:#EEF1F5;color:#4A5566">Por agendar</span></a>
+        </div>
+        <div class="col">
+          <div class="ch">2. Inteligencia <span>3</span></div>
+          <a class="cd" href="Expediente.dc.html"><b>Logística del Bajío Norte</b>Grande · Ramiro Miranda<br><span style="color:#A10D25">Falta: quién decide, a quién compran</span></a>
+          <a class="cd" href="Expediente.dc.html"><b>Carga Sonorense</b>Mediano · Angel Theriot<br><span class="chip" style="background:#E3F3EA;color:#17603A">Completa · lista para avanzar</span></a>
+        </div>
+        <div class="col">
+          <div class="ch">3. Propuesta <span>5</span></div>
+          <a class="cd" href="Expediente.dc.html"><b>Transportes Regios del Norte</b>Macro · Ramiro Miranda<br><span class="chip" style="background:#FBF0D6;color:#7A5300">En negociación · 16 días</span><br><span style="color:#5B6676">Crédito: documentos solicitados</span></a>
+          <a class="cd" href="Expediente.dc.html"><b>Fletes del Puerto</b>Grande · Omar Grimaldo<br><span class="chip" style="background:#E3EDFA;color:#1A4F93">Cotización enviada</span></a>
+        </div>
+        <div class="col">
+          <div class="ch">4. Conexión CA <span>2</span></div>
+          <a class="cd" href="Expediente.dc.html" style="border-color:#1F5FAF"><b>Fletes Paso Norte</b>Grande · Edgar Soto<br><span class="chip" style="background:#FBF0D6;color:#7A5300">Esperando validación de Israel</span><br><span style="color:#5B6676">Crédito: en revisión</span></a>
+          <a class="cd" href="Expediente.dc.html"><b>Carga Seca del Golfo</b>Mediano · Omar Grimaldo<br><span class="chip" style="background:#EEF1F5;color:#4A5566">Preparando entrega</span></a>
+        </div>
+        <div class="col">
+          <div class="ch">5. Incorporado <span>6</span></div>
+          <a class="cd" href="Expediente.dc.html"><b>Autotransportes Sierra Alta</b>Grande · Saul Ibañez<br><span class="chip" style="background:#E3F3EA;color:#17603A">Validado · 3 meses con compra</span></a>
+          <a class="cd" href="Expediente.dc.html"><b>Fletes Golfo Centro</b>Mediano · Omar Grimaldo<br><span class="chip" style="background:#FBF0D6;color:#7A5300">1 mes con compra</span></a>
+        </div>
+      </div>
+    </div>
+    <div style="font-size:12px;color:#5B6676">Las tarjetas dicen qué falta para avanzar. Pausados y perdidos salen del tablero; se consultan con el filtro de estado.</div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

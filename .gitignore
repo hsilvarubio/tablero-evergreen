@@ -1,0 +1,16 @@
+# Secretos (D-30)
+.env
+.env.*
+!.env.ejemplo
+# Datos de clientes: nunca en Git (D-31)
+datos/
+*.xlsx
+*.xls
+*.csv
+# Galería: solo el .md se versiona
+galeria/**/*.png
+galeria/**/*.jpg
+# Python
+__pycache__/
+.pytest_cache/
+*.pyc

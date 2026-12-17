@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Centro de Atención · validación de entregas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#1F5FAF}a:hover{color:#123E75}
+.nav a{color:#C9D3E0;text-decoration:none;padding:8px 12px;border-radius:6px;font-size:14px;font-weight:500}
+.nav a.on{color:#fff;background:#24344F}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.btn{display:inline-block;font:600 13px Inter,sans-serif;padding:8px 12px;border-radius:8px;border:1px solid #C9D0DB;background:#fff;color:#0F1B2D;text-decoration:none;cursor:pointer;white-space:nowrap}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-weight:600;color:#5B6676;padding:10px 12px;border-bottom:1px solid #DDE2EA;background:#F8F9FB}
+.t td{padding:10px 12px;border-bottom:1px solid #EEF1F5;vertical-align:top}
+.t tbody tr:last-child td{border-bottom:none}
+label{font-size:12px;font-weight:600;color:#5B6676;display:flex;flex-direction:column;gap:4px}
+select,textarea{font:14px Inter,sans-serif;padding:9px 10px;border:1px solid #C9D0DB;border-radius:8px;background:#fff;color:#0F1B2D;width:100%;box-sizing:border-box}
+</style>
+</helmet>
+<div style="min-height:900px;background:#F4F5F7;font-family:Inter,sans-serif;color:#0F1B2D">
+  <header style="background:#0F1B2D;padding:0 24px">
+    <div style="max-width:1360px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:16px;min-height:60px">
+      <div style="font:700 18px 'Exo 2',sans-serif;color:#fff;letter-spacing:.5px">LLYASA <span style="color:#F2A0AC;font-weight:600">· Plan de Choque</span></div>
+      <nav class="nav" style="display:flex;flex-wrap:wrap;gap:4px;flex:1">
+        <a href="Tablero.dc.html">Tablero</a><a class="on" href="BandejaCA.dc.html">Entregas por validar</a><a href="Clientes.dc.html">Clientes</a><a href="Incorporacion.dc.html">Incorporación</a>
+      </nav>
+      <div style="color:#C9D3E0;font-size:13px">Israel · Coordinador del Centro de Atención</div>
+    </div>
+  </header>
+  <main style="max-width:1360px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:16px">
+    <div>
+      <h1 style="margin:0;font:700 26px 'Exo 2',sans-serif">Entregas por validar</h1>
+      <div style="font-size:13px;color:#5B6676;margin-top:4px">Clientes que Héctor Real marcó como entregados al Centro de Atención. Acepta para confirmar la conexión o regrésalo con el motivo.</div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+      <div style="flex:999 1 640px;min-width:0;background:#fff;border:1px solid #DDE2EA;border-radius:10px;overflow-x:auto">
+        <table class="t" style="min-width:760px">
+          <thead><tr><th scope="col" style="width:24%">Cliente</th><th scope="col" style="width:14%">Entregó</th><th scope="col" style="width:16%">Ejecutivo CA</th><th scope="col" style="width:22%">Quién pide / quién paga</th><th scope="col" style="width:24%">Acciones</th></tr></thead>
+          <tbody>
+            <tr style="background:#F2F6FC"><th scope="row" style="text-align:left"><div style="font-weight:600">Fletes Paso Norte</div><div style="font-weight:400;color:#5B6676;font-size:12px">Grande · Cd. Juárez · hace 2 días</div></th><td>Héctor Real<br><span style="color:#5B6676;font-size:12px">14 dic</span></td><td>Mariana López</td><td>Julio Paz (taller)<br>C.P. Laura Ríos (tesorería)</td><td><div style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn" href="Expediente.dc.html" style="background:#17603A;border-color:#17603A;color:#fff">Aceptar</a><a class="btn" href="BandejaCA.dc.html">Regresar</a></div></td></tr>
+            <tr><th scope="row" style="text-align:left"><div style="font-weight:600">Carga Seca del Golfo</div><div style="font-weight:400;color:#5B6676;font-size:12px">Mediano · Veracruz · hoy</div></th><td>Héctor Real<br><span style="color:#5B6676;font-size:12px">16 dic</span></td><td>Jorge Salas</td><td>Encargado de compras<br><span style="color:#A10D25">Falta quién paga</span></td><td><div style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn" href="Expediente.dc.html" style="background:#17603A;border-color:#17603A;color:#fff">Aceptar</a><a class="btn" href="BandejaCA.dc.html">Regresar</a></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <aside style="flex:1 1 360px;background:#fff;border:1px solid #DDE2EA;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:12px">
+        <h2 style="margin:0;font:700 17px 'Exo 2',sans-serif">Regresar a Héctor Real</h2>
+        <div style="font-size:13px;color:#5B6676">Carga Seca del Golfo</div>
+        <label>Motivo *<select><option>Faltan datos del cliente</option><option>Contacto operativo no responde</option><option>Ejecutivo asignado no disponible</option><option>Otro</option></select></label>
+        <label>Detalle<textarea rows="3">No viene quién paga ni su contacto. Sin eso no podemos dar de alta el primer pedido.</textarea></label>
+        <a class="btn" href="BandejaCA.dc.html" style="align-self:flex-start;background:#C8102E;border-color:#C8102E;color:#fff;padding:10px 16px">Regresar con motivo</a>
+      </aside>
+    </div>
+    <div style="background:#fff;border:1px solid #DDE2EA;border-radius:10px;padding:14px 18px;display:flex;flex-direction:column;gap:8px">
+      <h2 style="margin:0;font:700 16px 'Exo 2',sans-serif">Validadas recientemente</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;font-size:13px">
+        <span class="chip" style="background:#E3F3EA;color:#17603A">Autotransportes Sierra Alta · aceptada 2 dic</span>
+        <span class="chip" style="background:#E3F3EA;color:#17603A">Fletes Golfo Centro · aceptada 28 nov</span>
+        <span class="chip" style="background:#FBE4E7;color:#A10D25">Transportes Llanura · regresada 25 nov, aceptada 27 nov</span>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

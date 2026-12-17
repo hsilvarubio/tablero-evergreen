@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Tablero · Pilar 1 TYCMOR</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#1F5FAF}a:hover{color:#123E75}
+.nav a{color:#C9D3E0;text-decoration:none;padding:8px 12px;border-radius:6px;font-size:14px;font-weight:500}
+.nav a.on{color:#fff;background:#24344F}
+.kpi{background:#fff;border:1px solid #DDE2EA;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.card{background:#fff;border:1px solid #DDE2EA;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-weight:600;color:#5B6676;padding:9px 12px;border-bottom:1px solid #DDE2EA;background:#F8F9FB}
+.t td{padding:9px 12px;border-bottom:1px solid #EEF1F5}
+.t tfoot td,.t tfoot th{border-top:1px solid #C9D0DB;font-weight:700;padding:9px 12px}
+select{font:14px Inter,sans-serif;padding:9px 10px;border:1px solid #C9D0DB;border-radius:8px;background:#fff;color:#0F1B2D}
+</style>
+</helmet>
+<div style="min-height:1400px;background:#F4F5F7;font-family:Inter,sans-serif;color:#0F1B2D">
+  <header style="background:#0F1B2D;padding:0 24px">
+    <div style="max-width:1360px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:16px;min-height:60px">
+      <div style="font:700 18px 'Exo 2',sans-serif;color:#fff;letter-spacing:.5px">LLYASA <span style="color:#F2A0AC;font-weight:600">· Plan de Choque</span></div>
+      <nav class="nav" style="display:flex;flex-wrap:wrap;gap:4px;flex:1">
+        <a class="on" href="Tablero.dc.html">Tablero</a><a href="AgendaHR.dc.html">Agenda</a><a href="Clientes.dc.html">Clientes</a><a href="Incorporacion.dc.html">Incorporación</a><a href="Negociaciones.dc.html">Negociaciones</a><a href="Admin.dc.html">Admin</a>
+      </nav>
+      <div style="color:#C9D3E0;font-size:13px">Salomón Sabag · Dirección</div>
+    </div>
+  </header>
+  <main style="max-width:1360px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px">
+      <div>
+        <h1 style="margin:0;font:700 26px 'Exo 2',sans-serif">Pilar 1 · Llanta de camión TYCMOR</h1>
+        <div style="font-size:13px;color:#5B6676;margin-top:4px">Meta: 9,000 llantas/mes desde julio 2027 preservando margen % · Pantalla de entrada de cada usuario · Fuente: facturación ERP cargada el 5 abr · datos de ejemplo</div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <select aria-label="Vista"><option>Vista: Dirección</option><option>Vista: Héctor Real</option><option>Vista: Comercial</option></select><select aria-label="Periodo"><option>Mar 2027</option></select>
+        <select aria-label="Región"><option>Región: todas</option></select>
+        <select aria-label="Plaza"><option>Plaza: todas</option></select>
+        <select aria-label="EDN"><option>EDN: todos</option></select>
+        <select aria-label="Subsegmento"><option>Subsegmento: todos</option></select>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px">
+      <div class="kpi"><span style="font-size:12px;color:#5B6676;font-weight:600">Llantas vendidas</span><span style="font:700 26px 'Exo 2',sans-serif">7,240</span><span style="font-size:12px;color:#17603A;font-weight:600">meta 7,000 · +3.4%</span></div>
+      <div class="kpi"><span style="font-size:12px;color:#5B6676;font-weight:600">Clientes con venta</span><span style="font:700 26px 'Exo 2',sans-serif">698</span><span style="font-size:12px;color:#5B6676">+41 vs trim. anterior</span></div>
+      <div class="kpi"><span style="font-size:12px;color:#5B6676;font-weight:600">Llantas por cliente</span><span style="font:700 26px 'Exo 2',sans-serif">10.4</span><span style="font-size:12px;color:#5B6676">10.1 en dic 2026</span></div>
+      <div class="kpi"><span style="font-size:12px;color:#5B6676;font-weight:600">Margen bruto</span><span style="font:700 26px 'Exo 2',sans-serif">20.1%</span><span style="font-size:12px;color:#A10D25;font-weight:600">−0.3 pts vs base</span></div>
+      <div class="kpi"><span style="font-size:12px;color:#5B6676;font-weight:600">Cuentas nuevas ganadas</span><span style="font:700 26px 'Exo 2',sans-serif">31 <span style="font-size:14px;color:#5B6676">/ 45</span></span><span style="font-size:12px;color:#5B6676">meta acumulada a marzo</span></div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:stretch">
+      <div class="card" style="flex:999 1 620px;min-width:0">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline">
+          <h2 style="margin:0;font:700 17px 'Exo 2',sans-serif">Llantas por mes contra la curva 2027</h2>
+          <div style="display:flex;gap:14px;font-size:12px;color:#4A5566"><span><span style="display:inline-block;width:10px;height:10px;background:#1F5FAF;border-radius:2px"></span> Real</span><span><span style="display:inline-block;width:14px;height:0;border-top:2px dashed #C8102E;vertical-align:middle"></span> Meta</span></div>
+        </div>
+        <svg viewBox="0 0 760 250" style="width:100%;height:auto" role="img" aria-label="Llantas por mes: enero 6,480, febrero 6,910 y marzo 7,240 contra una meta de 7,000 que sube a 9,000 desde julio">
+          <g stroke="#EEF1F5" stroke-width="1"><line x1="50" y1="30.5" x2="740" y2="30.5"></line><line x1="50" y1="93.7" x2="740" y2="93.7"></line><line x1="50" y1="156.8" x2="740" y2="156.8"></line><line x1="50" y1="220" x2="740" y2="220" stroke="#C9D0DB"></line></g>
+          <g font-family="Inter" font-size="11" fill="#5B6676" text-anchor="end"><text x="44" y="34">9,000</text><text x="44" y="97">6,000</text><text x="44" y="160">3,000</text><text x="44" y="224">0</text></g>
+          <g fill="#1F5FAF"><rect x="63.75" y="83.6" width="30" height="136.4" rx="3"></rect><rect x="121.25" y="74.5" width="30" height="145.5" rx="3"></rect><rect x="178.75" y="67.6" width="30" height="152.4" rx="3"></rect></g>
+          <polyline fill="none" stroke="#C8102E" stroke-width="2" stroke-dasharray="6 4" points="78.75,72.6 136.25,72.6 193.75,72.6 251.25,62.1 308.75,51.6 366.25,41.1 423.75,30.5 481.25,30.5 538.75,30.5 596.25,30.5 653.75,30.5 711.25,30.5"></polyline>
+          <g font-family="Inter" font-size="11" fill="#5B6676" text-anchor="middle"><text x="78.75" y="240">Ene</text><text x="136.25" y="240">Feb</text><text x="193.75" y="240">Mar</text><text x="251.25" y="240">Abr</text><text x="308.75" y="240">May</text><text x="366.25" y="240">Jun</text><text x="423.75" y="240">Jul</text><text x="481.25" y="240">Ago</text><text x="538.75" y="240">Sep</text><text x="596.25" y="240">Oct</text><text x="653.75" y="240">Nov</text><text x="711.25" y="240">Dic</text></g>
+        </svg>
+      </div>
+      <div class="card" style="flex:1 1 360px">
+        <h2 style="margin:0;font:700 17px 'Exo 2',sans-serif">Embudo de cuentas nuevas</h2>
+        <div style="display:flex;flex-direction:column;gap:10px;font-size:13px">
+          <div><div style="display:flex;justify-content:space-between"><span>Prospectos con interacción</span><b>288 / 500</b></div><div style="height:10px;background:#EEF1F5;border-radius:5px;margin-top:4px"><div style="width:58%;height:10px;background:#1F5FAF;border-radius:5px"></div></div></div>
+          <div><div style="display:flex;justify-content:space-between"><span>Llegaron a propuesta</span><b>112 / 400</b></div><div style="height:10px;background:#EEF1F5;border-radius:5px;margin-top:4px"><div style="width:28%;height:10px;background:#1F5FAF;border-radius:5px"></div></div></div>
+          <div><div style="display:flex;justify-content:space-between"><span>Cuentas ganadas (1ª compra)</span><b>31 / 180</b></div><div style="height:10px;background:#EEF1F5;border-radius:5px;margin-top:4px"><div style="width:17%;height:10px;background:#C8102E;border-radius:5px"></div></div></div>
+          <div><div style="display:flex;justify-content:space-between"><span>Incorporadas (2+ meses)</span><b>12</b></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h2 style="margin:0;font:700 17px 'Exo 2',sans-serif">Por subsegmento · marzo 2027</h2>
+      <div style="overflow-x:auto">
+      <table class="t" style="min-width:760px">
+        <thead><tr><th scope="col" style="width:20%">Subsegmento</th><th scope="col" style="width:14%;text-align:right">Clientes con venta</th><th scope="col" style="width:13%;text-align:right">Llantas</th><th scope="col" style="width:13%;text-align:right">Llantas/cliente</th><th scope="col" style="width:13%;text-align:right">Margen %</th><th scope="col" style="width:13%;text-align:right">Hankook %</th><th scope="col" style="width:14%;text-align:right">Llantas vs trim. ant.</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" style="text-align:left;font-weight:600">Macro</th><td style="text-align:right">14</td><td style="text-align:right">2,150</td><td style="text-align:right">154</td><td style="text-align:right">18.2%</td><td style="text-align:right">62%</td><td style="text-align:right;color:#17603A">+9%</td></tr>
+          <tr><th scope="row" style="text-align:left;font-weight:600">Grande</th><td style="text-align:right">38</td><td style="text-align:right">2,060</td><td style="text-align:right">54</td><td style="text-align:right">19.5%</td><td style="text-align:right">55%</td><td style="text-align:right;color:#17603A">+12%</td></tr>
+          <tr><th scope="row" style="text-align:left;font-weight:600">Mediano</th><td style="text-align:right">96</td><td style="text-align:right">1,640</td><td style="text-align:right">17</td><td style="text-align:right">21.0%</td><td style="text-align:right">48%</td><td style="text-align:right;color:#17603A">+15%</td></tr>
+          <tr><th scope="row" style="text-align:left;font-weight:600">Pequeño</th><td style="text-align:right">210</td><td style="text-align:right">890</td><td style="text-align:right">4.2</td><td style="text-align:right">22.4%</td><td style="text-align:right">35%</td><td style="text-align:right;color:#A10D25">−2%</td></tr>
+          <tr><th scope="row" style="text-align:left;font-weight:600">Hombre camión</th><td style="text-align:right">340</td><td style="text-align:right">500</td><td style="text-align:right">1.5</td><td style="text-align:right">23.1%</td><td style="text-align:right">28%</td><td style="text-align:right">0%</td></tr>
+        </tbody>
+        <tfoot><tr><th scope="row" style="text-align:left">Total TYCMOR</th><td style="text-align:right">698</td><td style="text-align:right">7,240</td><td style="text-align:right">10.4</td><td style="text-align:right">20.1%</td><td style="text-align:right">51%</td><td style="text-align:right;color:#17603A">+8%</td></tr></tfoot>
+      </table>
+      </div>
+    </div>
+    <div class="card">
+      <h2 style="margin:0;font:700 17px 'Exo 2',sans-serif">Desempeño por EDN · acumulado 2027</h2>
+      <div style="overflow-x:auto">
+      <table class="t" style="min-width:760px">
+        <thead><tr><th scope="col" style="width:24%">EDN</th><th scope="col" style="width:15%;text-align:right">Interacciones</th><th scope="col" style="width:15%;text-align:right">Primeros contactos</th><th scope="col" style="width:15%;text-align:right">Cuentas ganadas</th><th scope="col" style="width:15%;text-align:right">Cuota a marzo</th><th scope="col" style="width:16%;text-align:right">Llantas cuentas nuevas</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" style="text-align:left;font-weight:600">Edgar Soto · CDJ</th><td style="text-align:right">74</td><td style="text-align:right">19</td><td style="text-align:right">7</td><td style="text-align:right">9</td><td style="text-align:right">310</td></tr>
+          <tr><th scope="row" style="text-align:left;font-weight:600">Angel Theriot · CEN</th><td style="text-align:right">88</td><td style="text-align:right">22</td><td style="text-align:right">9</td><td style="text-align:right">9</td><td style="text-align:right">402</td></tr>
+          <tr><th scope="row" style="text-align:left;font-weight:600">Ramiro Miranda · MTY</th><td style="text-align:right">61</td><td style="text-align:right">14</td><td style="text-align:right">5</td><td style="text-align:right">9</td><td style="text-align:right">285</td></tr>
+          <tr><th scope="row" style="text-align:left;font-weight:600">Omar Grimaldo · VER</th><td style="text-align:right">52</td><td style="text-align:right">11</td><td style="text-align:right">4</td><td style="text-align:right">9</td><td style="text-align:right">168</td></tr>
+          <tr><th scope="row" style="text-align:left;font-weight:600">Saul Ibañez · GDA</th><td style="text-align:right">67</td><td style="text-align:right">16</td><td style="text-align:right">6</td><td style="text-align:right">9</td><td style="text-align:right">241</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <div style="font-size:12px;color:#5B6676">Cada rol ve lo suyo: el EDN su fila y su zona, Héctor Real y Comercial todo el pilar, Dirección todo con todos los filtros.</div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

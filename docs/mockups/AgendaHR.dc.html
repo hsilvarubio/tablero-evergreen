@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Agenda de Héctor Real</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#1F5FAF}a:hover{color:#123E75}
+.nav a{color:#C9D3E0;text-decoration:none;padding:8px 12px;border-radius:6px;font-size:14px;font-weight:500}
+.nav a.on{color:#fff;background:#24344F}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.grp{background:#fff;border:1px solid #DDE2EA;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.gh{display:flex;align-items:center;gap:10px;font:700 15px 'Exo 2',sans-serif}
+.n{flex:0 0 24px;height:24px;border-radius:12px;background:#0F1B2D;color:#fff;font:700 12px 'Exo 2',sans-serif;display:flex;align-items:center;justify-content:center}
+.it{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px;padding:8px 0;border-top:1px solid #EEF1F5}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{text-align:left;font-weight:600;color:#5B6676;padding:8px 10px;border-bottom:1px solid #DDE2EA;background:#F8F9FB}
+.t td{padding:8px 10px;border-bottom:1px solid #EEF1F5}
+.t tbody tr:last-child td{border-bottom:none}
+select{font:14px Inter,sans-serif;padding:9px 10px;border:1px solid #C9D0DB;border-radius:8px;background:#fff;color:#0F1B2D}
+</style>
+</helmet>
+<div style="min-height:1040px;background:#F4F5F7;font-family:Inter,sans-serif;color:#0F1B2D">
+  <header style="background:#0F1B2D;padding:0 24px">
+    <div style="max-width:1360px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:16px;min-height:60px">
+      <div style="font:700 18px 'Exo 2',sans-serif;color:#fff;letter-spacing:.5px">LLYASA <span style="color:#F2A0AC;font-weight:600">· Plan de Choque</span></div>
+      <nav class="nav" style="display:flex;flex-wrap:wrap;gap:4px;flex:1">
+        <a href="Tablero.dc.html">Tablero</a><a class="on" href="AgendaHR.dc.html">Agenda</a><a href="Clientes.dc.html">Clientes</a><a href="Incorporacion.dc.html">Incorporación</a><a href="Negociaciones.dc.html">Negociaciones</a><a href="Admin.dc.html">Admin</a>
+      </nav>
+      <div style="color:#C9D3E0;font-size:13px">Héctor Real · Ejecutivo Centralizado TYCMORS</div>
+    </div>
+  </header>
+  <main style="max-width:1360px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px">
+      <div>
+        <h1 style="margin:0;font:700 26px 'Exo 2',sans-serif">Agenda de hoy</h1>
+        <div style="font-size:13px;color:#5B6676;margin-top:4px">Miércoles 16 dic · armada por prioridad, sin depender de fechas capturadas</div>
+      </div>
+      <label style="font-size:12px;font-weight:600;color:#5B6676;display:flex;align-items:center;gap:8px">Quién<select><option>Héctor Real</option><option>Todo el equipo</option></select></label>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+      <div style="flex:999 1 620px;min-width:0;display:flex;flex-direction:column;gap:10px">
+        <div class="grp">
+          <div class="gh"><div class="n">1</div>Tomar clientes con primer contacto <span class="chip" style="background:#FBE4E7;color:#A10D25">3</span></div>
+          <div class="it"><span><b>Fletes Paso Norte</b> · Grande · Edgar Soto</span><span style="display:flex;gap:10px;align-items:center"><span style="color:#A10D25;font-weight:600">esperando 4 días</span><a href="Expediente.dc.html">Tomar</a></span></div>
+          <div class="it"><span><b>Logística Huasteca</b> · Mediano · Omar Grimaldo</span><span style="display:flex;gap:10px;align-items:center"><span style="color:#5B6676">2 días</span><a href="Expediente.dc.html">Tomar</a></span></div>
+          <div class="it"><span><b>Transportes Cerro de la Silla</b> · Grande · Ramiro Miranda</span><span style="display:flex;gap:10px;align-items:center"><span style="color:#5B6676">hoy</span><a href="Expediente.dc.html">Tomar</a></span></div>
+        </div>
+        <div class="grp">
+          <div class="gh"><div class="n">2</div>Presentaciones de hoy y mañana</div>
+          <div class="it"><span><b>Autotransportes del Yaqui</b> · Teams con Angel Theriot</span><span style="color:#5B6676">hoy 12:00</span></div>
+          <div class="it"><span><b>Transportes Ruiz del Norte</b> · Presencial con Edgar Soto · <span style="color:#A10D25;font-weight:600">resultado sin registrar</span></span><span style="color:#5B6676">ayer</span></div>
+        </div>
+        <div class="grp">
+          <div class="gh"><div class="n">3</div>Agendar presentaciones con el EDN <span class="chip" style="background:#EEF1F5;color:#4A5566">2</span></div>
+          <div class="it"><span><b>Fletes Tapatíos Express</b> · Saul Ibañez</span><a href="Expediente.dc.html">Agendar</a></div>
+        </div>
+        <div class="grp">
+          <div class="gh"><div class="n">4</div>Conectar propuestas ganadas con el Centro de Atención</div>
+          <div class="it"><span><b>Carga Seca del Golfo</b> · ganada 10 dic · 40 llantas/mes</span><a href="Expediente.dc.html">Preparar entrega</a></div>
+        </div>
+        <div class="grp">
+          <div class="gh"><div class="n">5</div>Propuestas: cerrar y dar seguimiento <span class="chip" style="background:#EEF1F5;color:#4A5566">3</span></div>
+          <div class="it"><span><b>Transportes Regios del Norte</b> · En negociación · 60 llantas</span><span style="color:#5B6676">6 días sin movimiento</span></div>
+        </div>
+        <div class="grp">
+          <div class="gh"><div class="n">6</div>Completar inteligencia</div>
+          <div class="it"><span><b>Logística del Bajío Norte</b> · falta: quién decide, a quién le compran</span><a href="Expediente.dc.html">Completar</a></div>
+        </div>
+        <div class="grp" style="flex-direction:row;flex-wrap:wrap;gap:20px;font-size:13px">
+          <span><b>7</b> · Negociaciones con 5+ días sin movimiento: <b>1</b></span>
+          <span><b>8</b> · Incorporados sin compra en 45 días: <b>1</b></span>
+        </div>
+      </div>
+      <aside style="flex:1 1 400px;display:flex;flex-direction:column;gap:12px">
+        <div style="background:#E3EDFA;border:1px solid #B9D0EE;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;color:#1A4F93">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5z"></path></svg>
+            Lectura de la IA sobre el equipo
+          </div>
+          <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.5">
+            <li>3 de las 6 interacciones de Ramiro esta semana no registran quién decide la compra.</li>
+            <li>Omar no tiene siguiente paso en 4 empresas: conviene revisarlo en el embudo del lunes.</li>
+            <li>Fletes Paso Norte lleva 4 días esperando que la tomes; es Grande con 85 unidades.</li>
+          </ul>
+        </div>
+        <div style="background:#fff;border:1px solid #DDE2EA;border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+          <div style="font:700 15px 'Exo 2',sans-serif">Avance de los EDN · diciembre</div>
+          <div style="overflow-x:auto">
+          <table class="t">
+            <thead><tr><th scope="col" style="width:34%">EDN</th><th scope="col" style="width:22%;text-align:right">Interacc. sem.</th><th scope="col" style="width:22%;text-align:right">1er contacto</th><th scope="col" style="width:22%;text-align:right">Cuentas / 3</th></tr></thead>
+            <tbody>
+              <tr><th scope="row" style="text-align:left;font-weight:600">Edgar · CDJ</th><td style="text-align:right">6</td><td style="text-align:right">2</td><td style="text-align:right">1</td></tr>
+              <tr><th scope="row" style="text-align:left;font-weight:600">Angel · CEN</th><td style="text-align:right">8</td><td style="text-align:right">1</td><td style="text-align:right">2</td></tr>
+              <tr><th scope="row" style="text-align:left;font-weight:600">Ramiro · MTY</th><td style="text-align:right">6</td><td style="text-align:right">1</td><td style="text-align:right">0</td></tr>
+              <tr><th scope="row" style="text-align:left;font-weight:600">Omar · VER</th><td style="text-align:right">3</td><td style="text-align:right">1</td><td style="text-align:right">0</td></tr>
+              <tr><th scope="row" style="text-align:left;font-weight:600">Saul · GDA</th><td style="text-align:right">5</td><td style="text-align:right">0</td><td style="text-align:right">1</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
