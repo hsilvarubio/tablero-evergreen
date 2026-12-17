@@ -22,14 +22,14 @@ begin
                'ciudad', coalesce(s.ciudad, c.poblacion), 'subsegmento', c.subsegmento, 'segmento', c.segmento,
                'unidades', coalesce(c.camiones, c.parque_vehicular), 'orden', '1') as x
        from public.clientes c left join public.sucursales s on s.sucursal = c.sucursal
-       where c.cliente ilike '%' || v_t || '%' or c.id_crm = v_t or c.cuenta = v_t
+       where c.cliente ilike '%' || public.escapar_like(v_t) || '%' or c.id_crm = v_t or c.cuenta = v_t
        order by (c.segmento = 'TYCMORS') desc, c.cliente limit 15)
       union all
       (select jsonb_build_object('tipo', 'prospecto', 'prospecto_id', p.id, 'nombre', p.empresa,
                'ciudad', p.ciudad, 'subsegmento', p.subsegmento_estimado, 'unidades', p.unidades,
                'en_top', p.en_top, 'orden', '2')
        from public.prospectos p
-       where p.idcliente is null and (p.empresa ilike '%' || v_t || '%' or p.razon_social ilike '%' || v_t || '%')
+       where p.idcliente is null and (p.empresa ilike '%' || public.escapar_like(v_t) || '%' or p.razon_social ilike '%' || public.escapar_like(v_t) || '%')
        order by p.en_top desc, p.empresa limit 15)
     ) t
   );

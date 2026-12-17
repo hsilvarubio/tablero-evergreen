@@ -50,7 +50,7 @@
 .barra-prog.fina { height: 6px; margin-top: 6px; }
 .dos-col { display: flex; flex-wrap: wrap; gap: var(--e-4); align-items: flex-start; }
 .dos-col > .principal { flex: 999 1 620px; min-width: 0; display: flex; flex-direction: column; gap: var(--e-4); }
-.dos-col > .lateral { flex: 1 1 360px; display: flex; flex-direction: column; gap: var(--e-4); min-width: 0; }
+.dos-col > .lateral { flex: 1 1 440px; display: flex; flex-direction: column; gap: var(--e-4); min-width: 0; }
 
 /* ---------- Chips ---------- */
 .chip { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
@@ -169,3 +169,7 @@ dialog::backdrop { background: rgba(15, 27, 45, .45); }
 
 /* D-38: títulos de los dos niveles del tablero. */
 h2.seccion { font-size: 20px; border-left: 4px solid var(--rojo, #C8102E); padding-left: 10px; }
+
+/* Galería C-01: tablas anchas dentro de tarjetas se desplazan en vez de salirse; chips largos del kanban se parten. */
+.tarjeta { overflow-x: auto; }
+.ficha .chip { white-space: normal; }

@@ -2,11 +2,14 @@
 
 Solo el Orquestador. Claude Code nunca toca producción (D-28).
 
-> **Estado (16 dic):** las migraciones **aún no se prueban** en desarrollo, porque falta la conexión `DB_URL_DEV`. No las pegues en producción hasta que el reporte `docs/reportes/C-01.md` diga que pasaron en dev y que sus pruebas pasan.
+> Identificadores (D-36): **producción** `tablero-evergreen` = `evxxneqabbykdvcgqled`; desarrollo `crm-beta-dev` = `pjitaqtizaoajezcagwy`. Verifica en el panel que estás en `evxxneqabbykdvcgqled` antes de pegar nada.
+>
+> Estos archivos ya se aplicaron y se repitieron en desarrollo, donde pasaron su carga real y sus pruebas (ver `docs/reportes/C-01.md`). En producción **no** se ha aplicado nada.
 
 ## 0. Antes de empezar
 - Supabase → Authentication → Sign In / Providers → apaga **Allow new users to sign up** (también en dev).
-- El proyecto todavía tiene las tablas de Evergreen. La 0001 las borra, así que confirma que ya están respaldadas.
+- El proyecto todavía tiene las tablas de Evergreen. La 0001 las borra, así que respáldalas antes (Database → Backups, o exporta `evergreen`, `expedientes`, `negociaciones`, `visitas` y `config`). Las negociaciones de Evergreen no se migran: el equipo las vuelve a dar de alta en el CRM (D-37).
+- La 0005 otorga los privilegios de forma explícita, porque los proyectos nuevos de Supabase ya no los dan por omisión. Así el resultado es el mismo en los dos proyectos.
 
 ## 1. SQL Editor: pega y ejecuta cada archivo completo, uno por uno y en este orden
 
@@ -26,6 +29,10 @@ Solo el Orquestador. Claude Code nunca toca producción (D-28).
 
 Cada archivo se puede volver a pegar sin dañar nada (son idempotentes). Si alguno marca error, detente y avísame con el mensaje exacto.
 
+**Cambio fuera del esquema `public` (en 0006):** `alter role service_role set statement_timeout = '3min'`. La API corta toda consulta a los 8 s, y recalcular zonas con los datos reales tardó 75 s en desarrollo. Solo afecta a quien usa la llave secreta (`service_role`), es decir, a los scripts de carga. Para revertirlo: `alter role service_role reset statement_timeout;`.
+
+**Candado de 0005:** si alguna tabla de `public` quedó sin RLS (restos de Evergreen que 0001 no conoce), la 0005 se detiene con el nombre de la tabla. Bórrala o habilítale RLS y vuelve a pegar la 0005.
+
 Al terminar, ejecuta `notify pgrst, 'reload schema';` y revisa Advisors → Security Advisor: no debe quedar ninguna tabla sin RLS.
 
 ## 2. Carga de datos (PowerShell, en la raíz del repositorio)
@@ -33,7 +40,10 @@ Al terminar, ejecuta `notify pgrst, 'reload schema';` y revisa Advisors → Secu
 python scripts/cargar_datos.py --entorno dev --en-seco --carpeta "C:\Datos\CRM-beta"   # opcional: revisa los conteos sin conectarse
 python scripts/cargar_datos.py --entorno prod --carpeta "C:\Datos\CRM-beta"
 ```
-Te pide escribir `CARGAR PRODUCCION`. Los controles deben dar: clientes 38,145; contactos 26,923; ventas 50,010; Top Evergreen 1,037; piezas del universo meta sep 2,771 y oct 3,144; cruce del 100%.
+Te pide escribir `CARGAR PRODUCCION`. Los controles deben dar: clientes 38,145; contactos 26,923; ventas 50,010; Top Evergreen 1,037; cruce del 100%;
+**Llanta Camión total (D-20) sep 5,078 y oct 5,594**; **Proyecto Pilar 1 (D-38) sep 2,771 y oct 3,144**.
+La carga ya trae las 5 zonas de `zonas.csv` (NOR, NES, PEN, BAJ, NTE) y asigna zona a clientes y prospectos; tarda varios minutos por el recálculo de zonas.
+En producción solo se crean usuarios reales: `crear_usuarios.py` rechaza `--pruebas` fuera de desarrollo.
 
 ## 3. Usuarios
 ```powershell

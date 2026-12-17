@@ -17,13 +17,13 @@ def limpiar(adm):
     h = {"Prefer": "return=minimal"}
     pruebas = adm.s.get(f"{adm.rest}/perfiles", params={"select": "id", "correo": "like.prueba_*@pruebas.llyasa.com"}).json()
     ids = ",".join(p["id"] for p in pruebas)
-    _rest(adm, "DELETE", "cuentas?nombre=like.PRUEBA_*", headers=h)
-    _rest(adm, "DELETE", "negociaciones?cliente_texto=like.PRUEBA_*", headers=h)
-    _rest(adm, "DELETE", "solicitudes_correccion?id_crm=like.PRUEBA_*", headers=h)
-    _rest(adm, "DELETE", "prospectos?empresa=like.PRUEBA_*", headers=h)
-    _rest(adm, "DELETE", "ventas?idcliente=like.PRUEBA_*", headers=h)
-    _rest(adm, "DELETE", "clientes?id_crm=like.PRUEBA_*", headers=h)
-    _rest(adm, "DELETE", "sucursales?sucursal=like.PRUEBA_*", headers=h)
+    _rest(adm, "DELETE", "cuentas?nombre=like.PRUEBA\\_*", headers=h)
+    _rest(adm, "DELETE", "negociaciones?cliente_texto=like.PRUEBA\\_*", headers=h)
+    _rest(adm, "DELETE", "solicitudes_correccion?id_crm=like.PRUEBA\\_*", headers=h)
+    _rest(adm, "DELETE", "prospectos?empresa=like.PRUEBA\\_*", headers=h)
+    _rest(adm, "DELETE", "ventas?idcliente=like.PRUEBA\\_*", headers=h)
+    _rest(adm, "DELETE", "clientes?id_crm=like.PRUEBA\\_*", headers=h)
+    _rest(adm, "DELETE", "sucursales?sucursal=like.PRUEBA\\_*", headers=h)
     if ids:
         _rest(adm, "DELETE", f"interacciones?usuario_id=in.({ids})", headers=h)
 

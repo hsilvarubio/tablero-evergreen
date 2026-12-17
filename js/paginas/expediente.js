@@ -155,7 +155,7 @@ function etapaActual(e, puedeEditar, recargar, nombres) {
   if (e.etapa === 'por_tomar') {
     return el('section', { class: 'tarjeta' },
       el('h2', { style: { fontSize: '19px' } }, 'Por tomar'),
-      el('p', { class: 'sub' }, `El EDN pasó esta cuenta ${diasTexto(diasDesde(e.fecha_etapa))} atrás. Al tomarla pasa a Presentación.`),
+      el('p', { class: 'sub' }, `El EDN pasó esta cuenta ${diasDesde(e.fecha_etapa) > 0 ? `hace ${diasTexto(diasDesde(e.fecha_etapa))}` : 'hoy'}. Al tomarla pasa a Presentación.`),
       msg,
       puedeEditar ? el('div', {}, el('button', { class: 'btn btn-primario', type: 'button', on: { click: unaVez(async (ev) => {
         ev.target.disabled = true;
@@ -210,7 +210,7 @@ function etapaActual(e, puedeEditar, recargar, nombres) {
   let chipFalta = null;
   if (e.etapa === 'conexion_ca') {
     if (e.ca_validacion === 'pendiente') {
-      estadoCa = el('div', { class: 'nota-caja' }, 'Entregado por ', el('b', {}, 'Héctor Real'), ` el ${fecha(e.ca_entregado_en)} · `,
+      estadoCa = el('div', { class: 'nota-caja' }, `Entregado al Centro de Atención el ${fecha(e.ca_entregado_en)} · `,
         el('span', { class: 'ambar', style: { fontWeight: 600 } }, 'pendiente de que Israel lo acepte'));
       chipFalta = chip('Falta: validación de Israel', 'ambar');
     } else if (e.ca_validacion === 'regresada') {

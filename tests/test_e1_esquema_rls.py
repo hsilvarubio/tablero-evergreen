@@ -324,7 +324,7 @@ def test_cargas_solo_admin(esc, rol):
 @pytest.mark.parametrize("rol", ROLES)
 def test_catalogos_legibles_por_usuario_activo(esc, rol):
     cn, u, _ = esc
-    assert como_uno(cn, u[rol], "select count(*) from public.zonas where zona like 'PRUEBA_Z%'") == 2
+    assert como_uno(cn, u[rol], "select count(*) from public.zonas where zona like 'PRUEBA\\_SQL\\_Z%'") == 2
     assert como_uno(cn, u[rol], "select count(*) from public.subsegmentos") >= 6
     assert como_uno(cn, u[rol], "select count(*) from public.metas where anio = 2027") == 12
 

@@ -2,6 +2,13 @@
 -- Funciones SECURITY DEFINER: aplican dentro el filtro por rol y zona (igual que RLS) y omiten
 -- las llaves de margen y saldo si el rol no está permitido (D-25, T-02).
 
+-- Escapa % y _ para búsquedas con LIKE/ILIKE: "PRUEBA_" busca el guion bajo literal (galería C-01).
+create or replace function public.escapar_like(t text)
+returns text language sql immutable set search_path = public, pg_temp
+as $$ select replace(replace(replace(t, '\', '\\'), '%', '\%'), '_', '\_') $$;
+revoke execute on function public.escapar_like(text) from public, anon;
+grant execute on function public.escapar_like(text) to authenticated, service_role;
+
 create or replace function public.es_rol_margen()
 returns boolean
 language sql stable security definer
@@ -73,11 +80,11 @@ begin
       and (p_subsegmento is null or c.subsegmento = p_subsegmento)
       and (p_plaza is null or public.normalizar(s.ciudad) = public.normalizar(p_plaza))
       and (v_texto is null
-           or c.cliente ilike '%' || v_texto || '%'
+           or c.cliente ilike '%' || public.escapar_like(v_texto) || '%'
            or c.id_crm = v_texto or c.cuenta = v_texto
-           or c.rfc ilike v_texto || '%'
+           or c.rfc ilike public.escapar_like(v_texto) || '%'
            or exists (select 1 from public.contactos_crm k
-                      where k.cuenta = c.cuenta and k.contacto ilike '%' || v_texto || '%' and not k.nombre_generico))
+                      where k.cuenta = c.cuenta and k.contacto ilike '%' || public.escapar_like(v_texto) || '%' and not k.nombre_generico))
   ), pro as (
     select 'prospecto'::text, null::text, p.id, p.idcliente, p.empresa, p.subsegmento_estimado, p.ciudad,
            null::text, p.zona, p.unidades, false, p.rfc
@@ -87,8 +94,8 @@ begin
       and (p_zona is null or p.zona = p_zona)
       and (p_subsegmento is null or p.subsegmento_estimado = p_subsegmento)
       and (p_plaza is null or public.normalizar(p.ciudad) = public.normalizar(p_plaza))
-      and (v_texto is null or p.empresa ilike '%' || v_texto || '%' or p.razon_social ilike '%' || v_texto || '%'
-           or p.rfc ilike v_texto || '%')
+      and (v_texto is null or p.empresa ilike '%' || public.escapar_like(v_texto) || '%' or p.razon_social ilike '%' || public.escapar_like(v_texto) || '%'
+           or p.rfc ilike public.escapar_like(v_texto) || '%')
   ), todo as (
     select * from cli union all select * from pro
   ), pagina as (

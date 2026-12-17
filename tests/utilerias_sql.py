@@ -68,9 +68,9 @@ MIGRACIONES = RAIZ / "supabase" / "migraciones"
 ROLES = ["admin", "direccion", "comercial", "puente", "negociacion", "edn", "coord_ca"]
 ROLES_MARGEN = ["admin", "direccion", "comercial", "puente"]
 
-Z1, Z2 = "PRUEBA_Z1", "PRUEBA_Z2"
-SUC1, SUC2 = "PRUEBA_SUC1", "PRUEBA_SUC2"
-CIUDAD1, CIUDAD2 = "PRUEBA_CIUDAD1", "PRUEBA_CIUDAD2"
+Z1, Z2 = "PRUEBA_SQL_Z1", "PRUEBA_SQL_Z2"  # distintas de las e2e (PRUEBA_Z1/Z2), que persisten
+SUC1, SUC2 = "PRUEBA_SQL_SUC1", "PRUEBA_SQL_SUC2"
+CIUDAD1, CIUDAD2 = "PRUEBA_SQL_CIUDAD1", "PRUEBA_SQL_CIUDAD2"
 GRANDES = "GRANDES TRANSPORTISTAS"
 MACRO = "MACRO TRANSPORTISTAS"
 MEDIANOS = "MEDIANOS TRANSPORTISTAS"

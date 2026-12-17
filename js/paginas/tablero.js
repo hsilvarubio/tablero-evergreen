@@ -13,6 +13,13 @@ export async function render(cont, ctx) {
 }
 
 // ------------------------------------------------------------------ EDN (celular)
+/** El mes de la última venta cargada va incompleto si los datos no llegan a su último día. */
+function esParcial(datosAl, m) {
+  if (!datosAl) return false;
+  const [a, mm, d] = datosAl.slice(0, 10).split('-').map(Number);
+  return a === m.anio && mm === m.mes && d < new Date(a, mm, 0).getDate();
+}
+
 async function inicioEdn(cont, { perfil }) {
   const [t, ag] = await Promise.all([sb.rpc('tablero_edn'), sb.rpc('agenda_edn')]);
   if (t.error) throw t.error;
@@ -78,7 +85,7 @@ async function tableroGeneral(cont, { perfil }) {
   const zonaEdn = (fil.data.zonas || []).map((z) => ({ valor: z.zona, texto: `EDN: ${z.edn || 'sin EDN'} · ${z.zona}` }));
   const filtros = el('div', { class: 'filtros' },
     selector({ 'aria-label': 'Periodo', class: 'auto', on: { change: (e) => { f.periodo = e.target.value; pintar(); } } },
-      (periodo?.meses || []).map((m) => ({ valor: `${m.anio}-${m.mes}`, texto: `${mesCorto(m.mes)[0].toUpperCase()}${mesCorto(m.mes).slice(1)} ${m.anio}` })), f.periodo),
+      (periodo?.meses || []).map((m) => ({ valor: `${m.anio}-${m.mes}`, texto: `${mesCorto(m.mes)[0].toUpperCase()}${mesCorto(m.mes).slice(1)} ${m.anio}${esParcial(periodo.datos_al, m) ? ' (parcial)' : ''}` })), f.periodo),
     selector({ 'aria-label': 'Plaza', class: 'auto', on: { change: (e) => { f.plaza = e.target.value; pintar(); } } },
       [{ valor: '', texto: 'Plaza: todas' }, ...(fil.data.plazas || [])], f.plaza),
     selector({ 'aria-label': 'EDN', class: 'auto', on: { change: (e) => { f.zona = e.target.value; pintar(); } } },
