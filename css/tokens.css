@@ -1,0 +1,40 @@
+/* Tokens del sistema visual (único lugar con colores, tipografía y espacios). Tomado de docs/mockups/. */
+:root {
+  --marino: #0F1B2D;
+  --marino-2: #24344F;
+  --rojo: #C8102E;
+  --rojo-osc: #A10D25;
+  --rosa-marca: #F2A0AC;
+  --fondo: #F4F5F7;
+  --blanco: #FFFFFF;
+  --borde: #DDE2EA;
+  --borde-fuerte: #C9D0DB;
+  --linea: #EEF1F5;
+  --texto: #0F1B2D;
+  --texto-2: #5B6676;
+  --texto-nav: #C9D3E0;
+  --enlace: #1F5FAF;
+  --enlace-hover: #123E75;
+  --azul-graf: #1F5FAF;
+  --cabecera-tabla: #F8F9FB;
+  --resalte: #F2F6FC;
+  --columna: #E9ECF1;
+
+  --chip-verde-bg: #E3F3EA;  --chip-verde: #17603A;
+  --chip-ambar-bg: #FBF0D6;  --chip-ambar: #7A5300;
+  --chip-azul-bg: #E3EDFA;   --chip-azul: #1A4F93;
+  --chip-rojo-bg: #FBE4E7;   --chip-rojo: #A10D25;
+  --chip-gris-bg: #EEF1F5;   --chip-gris: #4A5566;
+  --aviso-borde: #B9D0EE;
+  --pase-bg: #FFF6F7; --pase-borde: #F1C3CA;
+
+  --f-titulo: 'Exo 2', system-ui, sans-serif;
+  --f-texto: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --r-chico: 8px;
+  --r-medio: 10px;
+  --r-grande: 12px;
+  --e-1: 4px; --e-2: 8px; --e-3: 12px; --e-4: 16px; --e-5: 24px;
+  --toque: 44px;
+  --ancho-max: 1360px;
+}
