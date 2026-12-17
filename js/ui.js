@@ -241,3 +241,13 @@ export const SUBSEG_CORTO = {
 export const subsegCorto = (s) => (s ? SUBSEG_CORTO[s] || s : '—');
 
 export const ROLES_MARGEN = ['admin', 'direccion', 'comercial', 'puente'];
+
+/** Envuelve un manejador async de clic: deshabilita el botón mientras corre (evita doble envío). */
+export function unaVez(fn) {
+  return async (ev) => {
+    const b = ev?.currentTarget;
+    if (b?.disabled) return;
+    if (b) b.disabled = true;
+    try { await fn(ev); } finally { if (b && b.isConnected) b.disabled = false; }
+  };
+}

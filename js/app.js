@@ -139,7 +139,7 @@ window.addEventListener('hashchange', () => {
   if (perfilActual && !perfilActual.debe_cambiar_password) entrarApp();
 });
 
-alCambiarSesion((evento) => {
+if (entorno) alCambiarSesion((evento) => {
   // Sesión expirada o cerrada en otra pestaña: regresar al login.
   if (evento === 'SIGNED_OUT' && perfilActual) {
     perfilActual = null;

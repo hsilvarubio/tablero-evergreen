@@ -163,3 +163,9 @@ dialog::backdrop { background: rgba(15, 27, 45, .45); }
 .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--azul-graf); margin-right: 4px; }
 .leyenda i.meta { width: 14px; height: 0; border-top: 2px dashed var(--rojo); border-radius: 0; vertical-align: middle; background: none; }
 .paginador { display: flex; gap: 8px; align-items: center; justify-content: flex-end; font-size: 13px; color: var(--texto-2); padding: 8px 12px; }
+
+/* Celular (EDN): todo objetivo táctil mide al menos 44 px. */
+.movil .btn-salir, .movil .btn-chico, .movil .enlace-btn { min-height: var(--toque); }
+
+/* D-38: títulos de los dos niveles del tablero. */
+h2.seccion { font-size: 20px; border-left: 4px solid var(--rojo, #C8102E); padding-left: 10px; }

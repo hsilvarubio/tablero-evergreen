@@ -18,7 +18,9 @@ export function resolver(hash) {
     const params = {};
     let ok = true;
     r.partes.forEach((p, i) => {
-      if (p.startsWith(':')) params[p.slice(1)] = decodeURIComponent(segs[i]);
+      if (p.startsWith(':')) {
+        try { params[p.slice(1)] = decodeURIComponent(segs[i]); } catch { ok = false; }  // hash malformado
+      }
       else if (p !== segs[i]) ok = false;
     });
     if (ok) return { ruta: r, params, query: new URLSearchParams(qs || '') };

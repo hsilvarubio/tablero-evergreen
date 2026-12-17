@@ -1,15 +1,15 @@
 // Entorno elegido por hostname (D-28). Las llaves anon/publishable son públicas por diseño:
 // toda la protección está en Auth + RLS. La llave service_role JAMÁS va aquí.
 const ENTORNOS = {
-  dev: {
+  dev: {  // crm-beta-dev (D-36)
     nombre: 'desarrollo',
-    url: 'https://evxxneqabbykdvcgqled.supabase.co',
-    anon: 'sb_publishable_IohPbBzoVaG-FEqDNAv59A_JppbOejG',
-  },
-  prod: {
-    nombre: 'producción',
     url: 'https://pjitaqtizaoajezcagwy.supabase.co',
     anon: 'sb_publishable_5WDPg_qohP5LXMe20XsFmg_NchGsvqn',
+  },
+  prod: {  // tablero-evergreen (D-36)
+    nombre: 'producción',
+    url: 'https://evxxneqabbykdvcgqled.supabase.co',
+    anon: 'sb_publishable_IohPbBzoVaG-FEqDNAv59A_JppbOejG',
   },
 };
 
