@@ -114,7 +114,7 @@ textarea { resize: vertical; }
 
 /* ---------- Kanban ---------- */
 .kanban-caja { overflow-x: auto; }
-.kanban { display: grid; grid-template-columns: repeat(8, minmax(150px, 1fr)); gap: 10px; min-width: 1360px; align-items: start; }
+.kanban { display: grid; grid-template-columns: repeat(8, minmax(150px, 1fr)); gap: 10px; min-width: calc(8 * 150px + 7 * 10px); align-items: start; }
 .columna { background: var(--columna); border-radius: var(--r-medio); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .columna.por-tomar { background: #FBE9EC; }
 .columna-cab { display: flex; justify-content: space-between; align-items: baseline; font: 700 14px var(--f-titulo); padding: 2px 4px 4px; }

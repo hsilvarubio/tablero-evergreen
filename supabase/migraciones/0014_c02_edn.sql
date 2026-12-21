@@ -823,6 +823,8 @@ begin
            case when u.siguiente_fecha < v_hoy then 'rojo' else 'ambar' end, u.siguiente_fecha::text
     from mis_cuentas k join ult u on u.cuenta_id = k.id
     where u.siguiente_fecha is not null and u.siguiente_fecha <= v_hoy
+      -- La tripartita ya sale en su propio renglón: no se repite como compromiso.
+      and coalesce(u.siguiente_paso, '') <> 'Llamada tripartita'
     union all
     select 4, 'sin_seguimiento', k.id, k.id_crm, k.prospecto_id, null, k.nombre, 'Sin siguiente paso desde hace ' || (v_hoy - u.fecha) || ' días',
            'Definir el siguiente paso con el cliente', null, null, u.fecha::text

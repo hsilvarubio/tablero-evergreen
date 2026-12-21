@@ -389,11 +389,12 @@ def test_controles_reales_noviembre(tx):
     assert float(m["pilar"]) == 2976
 
 
-def test_controles_reales_diciembre_al_16(tx):
+def test_controles_reales_diciembre_al_19(tx):
+    # VENTAS_2026_12.xlsx (al 19) reemplazó al CSV al 16 (pedido del Orquestador, 21 dic 2026).
     m = _control(tx, 2026, 12)
-    assert str(m["max_fecha"]) == "2026-12-16"
-    assert float(m["total"]) == 3463
-    assert float(m["pilar"]) == 2157
+    assert str(m["max_fecha"]) == "2026-12-19"
+    assert float(m["total"]) == 4019
+    assert float(m["pilar"]) == 2485
 
 
 # ================================================================ 6. potencial y participación (D-50, T-15)

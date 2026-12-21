@@ -65,17 +65,17 @@ def usuarios(tx):
 
 
 # ================================================================ 1. controles con datos reales (D-39, D-40, D-41, D-44)
-def test_control_real_diciembre_al_16(usuarios):
+def test_control_real_diciembre_al_19(usuarios):
     cn, u = usuarios
     _hay_diciembre_real(cn)
     r = _tablero(cn, u["direccion"])
-    assert r["datos_al"] == "2026-12-16"
+    assert r["datos_al"] == "2026-12-19"
     assert (r["anio"], r["mes"]) == (2026, 12)
-    assert r["dia_habil"] == 14 and r["dias_habiles"] == 25
+    assert r["dia_habil"] == 17 and r["dias_habiles"] == 25  # 1-19 dic menos los domingos 6 y 13
     t = r["total"]
     assert t["meta_mes"] == 7000 and t["meta_aplica"] is True
-    assert float(t["kpi"]["llantas"]) == 3463
-    assert float(t["kpi"]["cierre"]) == 6184 == round(3463 / 14 * 25)
+    assert float(t["kpi"]["llantas"]) == 4019
+    assert float(t["kpi"]["cierre"]) == 5910 == round(4019 / 17 * 25)
 
 
 def test_suma_fuentes_mas_otros_igual_total(usuarios):

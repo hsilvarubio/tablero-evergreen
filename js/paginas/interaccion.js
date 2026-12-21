@@ -33,6 +33,9 @@ function cabecera(titulo) {
     el('h1', {}, titulo));
 }
 
+// Cierra con punto sin duplicarlo ("Ilse R.").
+const conPunto = (t) => (t.endsWith('.') ? t : `${t}.`);
+
 export async function render(cont, { perfil, query }) {
   const subs = await cargarSubsegmentos();
   NO_META = subs.filter((s) => !s.abre_expediente).map((s) => s.subsegmento);
@@ -165,7 +168,7 @@ export async function render(cont, { perfil, query }) {
     const trip = ctx.tripartita || {};
     const avisoTrip = el('div', { class: 'aviso', role: 'note', hidden: true },
       el('b', {}, 'Llamada tripartita: '),
-      `participan ${[trip.edn || 'el EDN', trip.comercial || 'Armando', trip.puente || 'Héctor Real', trip.ejecutiva || 'la ejecutiva de negociación'].join(', ')}.`);
+      conPunto(`participan ${[trip.edn || 'el EDN', trip.comercial || 'Armando', trip.puente || 'Héctor Real', trip.ejecutiva || 'la ejecutiva de negociación'].join(', ')}`));
     sigPaso.addEventListener('change', () => { avisoTrip.hidden = sigPaso.value !== 'Llamada tripartita'; revisarExp(); });
     const acuerdos = el('textarea', { id: 'acuerdos', rows: 2 });
     const monto = el('input', { id: 'monto', type: 'number', inputmode: 'numeric', min: 0, placeholder: '$' });
@@ -254,7 +257,7 @@ export async function render(cont, { perfil, query }) {
       else avisos.push(mensajeExito('Interacción registrada.'));
       if (data.motivo_expediente) avisos.push(el('div', { class: 'aviso ambar' }, data.motivo_expediente));
       else if (data.faltan_expediente?.length) avisos.push(el('div', { class: 'aviso ambar', id: 'faltan-exp' }, el('b', {}, 'Aún no se abre expediente. Falta: '), `${data.faltan_expediente.join(', ')}.`));
-      if (data.tripartita_id) avisos.push(el('div', { class: 'aviso' }, el('b', {}, 'Llamada tripartita agendada'), data.ejecutiva ? ` con ${data.ejecutiva}.` : '.'));
+      if (data.tripartita_id) avisos.push(el('div', { class: 'aviso' }, el('b', {}, 'Llamada tripartita agendada'), data.ejecutiva ? conPunto(` con ${data.ejecutiva}`) : '.'));
       montar(cuerpo, avisos,
         el('a', { class: 'btn btn-bloque', href: '#/tablero' }, 'Volver al inicio'),
         el('button', { type: 'button', class: 'btn btn-bloque', on: { click: () => { estado.empresa = null; pintarBuscador(); } } }, 'Registrar otra'));

@@ -11,6 +11,7 @@ nombres de clientes ni contactos.
 """
 from __future__ import annotations
 
+import time
 import argparse
 import getpass
 import math
@@ -25,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from comun import cargar_entorno, confirmar_produccion, requerir  # noqa: E402
 
 LOTE = 1000
+CAMPOS_CONTROL = ("idcliente", "anio", "mes", "fecha", "linea_negocio", "unidades", "segmento", "subsegmento", "producto")
 NS_PROSPECTOS = uuid.UUID("6f1c1d1e-2b1a-4c55-9a0e-0c4d1f3a8b01")  # para ids estables de prospectos
 SUBSEG_META = {"MACRO TRANSPORTISTAS", "GRANDES TRANSPORTISTAS", "MEDIANOS TRANSPORTISTAS",
                "CUENTAS MEDIANAS O REGIONALES"}
@@ -435,6 +437,7 @@ class Carga:
 
     # --- ventas (reemplaza los meses de cada archivo) ---
     def ventas(self, archivos: list[Path]):
+        t0 = time.time()
         todas, vistos = [], {}
         for archivo in archivos:
             filas, descartadas = leer_ventas(archivo)
@@ -446,12 +449,15 @@ class Carga:
             for a, m in meses:
                 self.rest.borrar("ventas", f"anio=eq.{a}&mes=eq.{m}")
             todas = [x for x in todas if (x["anio"], x["mes"]) not in set(meses)]
-            carga_id = self.bitacora("ventas", archivo.name, len(filas))
+            n = len(filas)
+            carga_id = self.bitacora("ventas", archivo.name, n)
             for x in filas:
                 x["carga_id"] = carga_id
             self.rest.insertar("ventas", filas)
-            todas.extend(filas)
-            print(f"  ventas {archivo.name}: {len(filas)} renglones, meses {meses}"
+            # Para los controles basta una proyección ligera (con ~370,000 renglones la memoria importa).
+            todas.extend({k: x[k] for k in CAMPOS_CONTROL} for x in filas)
+            del filas
+            print(f"  ventas {archivo.name}: {n} renglones, meses {meses} ({time.time() - t0:,.0f} s acumulados)"
                   + (f"; descartadas {descartadas} filas sin idcliente o de Total/Filtros" if descartadas else ""))
         return todas
 

@@ -460,7 +460,10 @@ def test_c02_e6_carga_de_ventas_desde_admin_igual_que_el_script(pagina, usuarios
         fila_mes = pagina.locator("#resumen-carga tr", has_text="2030").inner_text()
         assert f"{lc:,.0f}" in fila_mes and f"{pilar:,.0f}" in fila_mes, (fila_mes, lc, pilar)
         pagina.get_by_role("button", name="Confirmar carga").click()
-        pagina.wait_for_selector("text=Carga guardada", timeout=90000)
+        try:
+            pagina.wait_for_selector("text=Carga guardada", timeout=90000)
+        except Exception:
+            raise AssertionError(pagina.inner_text("#cargas")[:600] + str(pagina.errores) + str(pagina.consola))
         n = _rest(adm, "GET", "ventas", params={"select": "id", "anio": "eq.2030", "mes": "eq.1"},
                   headers={"Prefer": "count=exact", "Range": "0-0"}).headers["content-range"].split("/")[1]
         assert int(n) == len(filas)
@@ -468,6 +471,11 @@ def test_c02_e6_carga_de_ventas_desde_admin_igual_que_el_script(pagina, usuarios
     finally:
         _rest(adm, "DELETE", "ventas?anio=eq.2030", headers={"Prefer": "return=minimal"})
         _rest(adm, "DELETE", "cargas?archivo=eq.VENTAS_2030_01.xlsx", headers={"Prefer": "return=minimal"})
+        # La carga recalculó potencial y participación con ene 2030 como último mes: se regresan a los datos reales.
+        try:
+            _rest(adm, "POST", "rpc/recalcular_potencial", json={})
+        except AssertionError as e:  # no tapar el error original de la prueba
+            print(f"AVISO: no se recalculó el potencial al limpiar: {e}")
 
 
 @pytest.mark.parametrize("rol", ["direccion", "puente", "edn"])

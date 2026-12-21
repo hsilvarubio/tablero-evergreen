@@ -37,6 +37,8 @@ const COLS_EXP = 'id, cuenta_id, edn_id, responsable_id, etapa, estado, motivo_e
   + 'num_bases, estados, monto_potencial_mes, acuerdos, proxima_accion, proxima_fecha, '
   + 'cuentas(id, nombre, subsegmento, unidades, ciudad, id_crm, prospecto_id)';
 
+const recortar = (t, n) => (t.length <= n ? t : `${t.slice(0, t.lastIndexOf(' ', n - 1) > 0 ? t.lastIndexOf(' ', n - 1) : n - 1).replace(/[,\s]+$/, '')}…`);
+
 export async function render(cont, ctx) {
   const id = ctx.params.id;
   const { data: e, error } = await sb.from('expedientes').select(COLS_EXP).eq('id', id).maybeSingle();
@@ -305,7 +307,7 @@ function etapaActual(e, puedeEditar, recargar, nombres) {
     }
   }
   const f0 = faltan();
-  if (!chipFalta && f0.length && editable) chipFalta = chip(`Falta: ${[...new Set(f0)].join(', ')}`.slice(0, 80), 'ambar');
+  if (!chipFalta && f0.length && editable) chipFalta = chip(recortar(`Falta: ${[...new Set(f0)].join(', ')}`, 80), 'ambar');
 
   return el('section', { class: 'tarjeta' },
     el('div', { class: 'fila entre' }, el('h2', { style: { fontSize: '19px' } }, TITULO[e.etapa]), chipFalta),

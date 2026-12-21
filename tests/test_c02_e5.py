@@ -306,6 +306,15 @@ def test_tripartita_contenido_del_renglon(trip):
     assert t["vencida"] is True
 
 
+def test_tripartita_de_hoy_no_se_repite_como_compromiso(trip):
+    """Verificador C-02 #8: el siguiente paso "Llamada tripartita" sale una sola vez en "Hoy te toca"."""
+    cn, u, r = trip
+    cn.execute("update public.interacciones set siguiente_fecha = current_date where cuenta_id = %s", (r["cuenta_id"],))
+    cn.execute("update public.tripartitas set fecha = current_date where id = %s", (r["tripartita_id"],))
+    tipos = [f["tipo"] for f in agenda(cn, u["edn"], "agenda_edn")["filas"] if f.get("cuenta_id") == r["cuenta_id"]]
+    assert tipos.count("tripartita") == 1 and "compromiso" not in tipos, tipos
+
+
 @pytest.mark.parametrize("marca", PARTICIPANTES)
 def test_tripartita_marcada_desaparece_de_todas(trip, marca):
     cn, u, r = trip

@@ -2,7 +2,7 @@
 // scripts/cargar_datos.py; a la base solo viajan renglones limpios, en lotes, por funciones que exigen rol admin.
 // Nada de llave service_role en la página.
 import { sb } from '../supabase.js';
-import { el, montar, num, mensajeError, mensajeExito, textoError, cargando, tabla, mesCorto } from '../ui.js';
+import { el, montar, num, fecha, mensajeError, mensajeExito, textoError, cargando, tabla, mesCorto } from '../ui.js';
 
 const LOTE = 1000;
 
@@ -168,9 +168,9 @@ export function seccionCargas(recargar) {
       el('h3', {}, `Resumen de ${r.archivo}`),
       el('div', { class: 'peq' }, `${num(r.renglones)} renglones${descartadas ? ` · ${num(descartadas)} descartados (sin cliente o fecha, Total, Filtros)` : ''} · clientes sin ficha en el CRM: ${num(r.clientes_sin_ficha)}`),
       r.tipo === 'ventas' ? tabla(
-        [{ titulo: 'Mes' }, { titulo: 'Renglones', der: true }, { titulo: 'Al', der: true }, { titulo: 'Llanta Camión', der: true }, { titulo: 'Pilar 1', der: true }, { titulo: '' }],
+        [{ titulo: 'Mes' }, { titulo: 'Renglones', der: true }, { titulo: 'Al', der: true }, { titulo: 'Llanta Camión', der: true }, { titulo: 'Pilar 1', der: true }, { titulo: 'Efecto' }],
         r.meses.map((m) => el('tr', {}, el('th', { scope: 'row' }, `${mesCorto(m.mes)} ${m.anio}`), el('td', { class: 'der' }, num(m.renglones)),
-          el('td', { class: 'der' }, m.al), el('td', { class: 'der' }, num(m.piezas_lc)), el('td', { class: 'der' }, num(m.piezas_pilar)),
+          el('td', { class: 'der' }, fecha(m.al)), el('td', { class: 'der' }, num(m.piezas_lc)), el('td', { class: 'der' }, num(m.piezas_pilar)),
           el('td', {}, m.ya_cargado ? 'reemplaza lo cargado' : 'nuevo'))))
         : el('div', { class: 'peq' }, `Lista del ${r.fecha_lista}`),
       el('div', { class: 'fila' }, confirmar, cancelar)));
@@ -197,12 +197,18 @@ export function seccionCargas(recargar) {
       const c = await sb.rpc('carga_cerrar', { p_carga: id });
       if (c.error) throw c.error;
       avance.textContent = 'Recalculando potencial y participación…';
+      // Tarda ~5 s y la API corta a los 8 s: si no alcanza, la venta ya quedó guardada y solo se avisa.
       const p = await sb.rpc('recalcular_potencial');
-      if (p.error) throw p.error;
+      const tiempo = p.error && (p.error.code === '57014' || /cancel|timeout/i.test(p.error.message || ''));
+      const avisoPot = !p.error ? null : el('div', { class: 'aviso ambar' }, tiempo
+        ? 'La venta quedó guardada, pero no alcanzó el tiempo para recalcular potencial y participación. Se recalculan en la siguiente carga con el script.'
+        : `La venta quedó guardada, pero no se recalculó potencial y participación: ${textoError(p.error)}`);
       const ctl = await sb.rpc('controles_fuentes');
       if (ctl.error) throw ctl.error;
       const meses = new Set(r.meses.map((m) => `${m.anio}-${m.mes}`));
       montar(salida, mensajeExito(`Carga guardada: ${num(c.data.renglones)} renglones.`),
+        avisoPot,
+        el('button', { type: 'button', class: 'btn', on: { click: recargar } }, 'Actualizar la lista de cargas'),
         el('h3', {}, 'Controles (piezas de Llanta Camión por fuente)'),
         tabla([{ titulo: 'Mes' }, { titulo: 'Total', der: true }, { titulo: 'Pilar 1', der: true }, { titulo: 'F1', der: true },
           { titulo: 'F2', der: true }, { titulo: 'F3', der: true }, { titulo: 'Otros', der: true }],
