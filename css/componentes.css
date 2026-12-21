@@ -173,3 +173,15 @@ h2.seccion { font-size: 20px; border-left: 4px solid var(--rojo, #C8102E); paddi
 /* Galería C-01: tablas anchas dentro de tarjetas se desplazan en vez de salirse; chips largos del kanban se parten. */
 .tarjeta { overflow-x: auto; }
 .ficha .chip { white-space: normal; }
+
+/* C02-E2: tablero v2 */
+.barra-ritmo { position: relative; margin: 6px 0 2px; }
+.marca-ritmo { position: absolute; top: -3px; width: 2px; height: 16px; background: var(--marino); transform: translateX(-1px); }
+.kpi-n.verde { color: var(--chip-verde); font-weight: 600; }
+.kpi-n.rojo { color: var(--rojo-osc); font-weight: 600; }
+.kpi-n.ambar { color: var(--chip-ambar); font-weight: 600; }
+.fuentes { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--e-4); }
+.pestanas { display: inline-flex; border: 1px solid var(--borde-fuerte); border-radius: var(--r-chico); overflow: hidden; }
+.pestana { font: 600 12px var(--f-texto); padding: 6px 14px; min-height: 44px; background: #fff; color: var(--texto); border: 0; cursor: pointer; }
+.pestana[aria-selected="true"] { background: var(--marino); color: #fff; }
+td.ambar { color: var(--chip-ambar); font-weight: 600; }
