@@ -26,6 +26,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from comun import cargar_entorno, confirmar_produccion, requerir  # noqa: E402
 
 LOTE = 1000
+# Tiempos de espera del cliente HTTP (s). Los lotes y consultas cortas usan ESPERA. Los recálculos de después de la
+# carga (zonas, potencial, base, metas, incorporación) corren en la base con el statement_timeout del service_role
+# (3 min, 0006_reglas.sql): el cliente debe esperar MÁS que eso, o corta antes de que la base conteste (C-02 en
+# producción: ReadTimeout a los 120 s en recalcular_zonas). Si la base los corta a los 3 min, se ve su error real.
+ESPERA = 120
+ESPERA_RECALCULO = 240
 CAMPOS_CONTROL = ("idcliente", "anio", "mes", "fecha", "linea_negocio", "unidades", "segmento", "subsegmento", "producto")
 NS_PROSPECTOS = uuid.UUID("6f1c1d1e-2b1a-4c55-9a0e-0c4d1f3a8b01")  # para ids estables de prospectos
 SUBSEG_META = {"MACRO TRANSPORTISTAS", "GRANDES TRANSPORTISTAS", "MEDIANOS TRANSPORTISTAS",
@@ -237,8 +243,8 @@ class Rest:
         if llave.startswith("eyJ"):  # llave JWT clásica
             self.s.headers["Authorization"] = f"Bearer {llave}"
 
-    def _r(self, metodo, ruta, **kw):
-        r = self.s.request(metodo, f"{self.base}/{ruta}", timeout=120, **kw)
+    def _r(self, metodo, ruta, espera=ESPERA, **kw):
+        r = self.s.request(metodo, f"{self.base}/{ruta}", timeout=espera, **kw)
         if r.status_code >= 300:
             raise RuntimeError(f"{metodo} {ruta.split('?')[0]} -> {r.status_code}: {r.text[:400]}")
         return r
@@ -266,8 +272,8 @@ class Rest:
                     headers={"Prefer": "count=exact", "Range": "0-0"})
         return int(r.headers.get("Content-Range", "*/0").split("/")[-1])
 
-    def rpc(self, fn, args=None):
-        r = self._r("POST", f"rpc/{fn}", json=args or {})
+    def rpc(self, fn, args=None, espera=ESPERA):
+        r = self._r("POST", f"rpc/{fn}", espera=espera, json=args or {})
         return r.json() if r.content else None  # las funciones void devuelven cuerpo vacío
 
 
@@ -292,7 +298,7 @@ class SinBase:
     def contar(self, tabla, filtro=""):
         return 1  # en seco no se valida contra el catálogo existente
 
-    def rpc(self, fn, args=None):
+    def rpc(self, fn, args=None, espera=ESPERA):
         return None
 
 
@@ -711,8 +717,15 @@ def main() -> None:
         print("Cargando Crédito Express…"); c.credito_express(credito)
 
     if not a.en_seco:
-        print("Recalculando zonas…"); c.rest.rpc("recalcular_zonas")
-        print("Recalculando potencial y participación…"); c.rest.rpc("recalcular_potencial")
+        import requests  # solo con base (en seco no se usa)
+
+        try:
+            print("Recalculando zonas…"); c.rest.rpc("recalcular_zonas", espera=ESPERA_RECALCULO)
+            print("Recalculando potencial y participación…"); c.rest.rpc("recalcular_potencial", espera=ESPERA_RECALCULO)
+        except (RuntimeError, requests.exceptions.Timeout) as e:
+            # Los datos ya quedaron cargados: lo que falta se puede correr en el SQL Editor (C-02-produccion.md §2b).
+            sys.exit(f"Los datos se cargaron, pero el recálculo no terminó ({type(e).__name__}: {str(e)[:200]}).\n"
+                     "Corre los pasos de docs/reportes/C-02-produccion.md §2b en el SQL Editor, en orden.")
         # D-46: la base se congela una sola vez; la carga solo la crea si aún no existe. Recongelar = admin.
         # Primera carga: congela la base provisional y genera metas (T-14: no se regeneran solas después;
         # cuando llegue la venta de dic 2025–ago 2026, el admin corre congelar_base() y generar_metas(true)).
@@ -721,12 +734,13 @@ def main() -> None:
                   " --anio, que la congela si aún no existe. No la congeles a mano entre corridas.")
         elif c.rest.contar("cuentas_base") == 0 and c.rest.contar("ventas") > 0:
             try:
-                print("Congelando cuentas base (primera vez)…"); r = c.rest.rpc("congelar_base")
+                print("Congelando cuentas base (primera vez)…"); r = c.rest.rpc("congelar_base", espera=ESPERA_RECALCULO)
                 print(f"  base: {r}")
-                print(f"  metas generadas para {c.rest.rpc('generar_metas', {'p_reemplazar': False})} meses")
-            except RuntimeError as e:
-                print(f"  AVISO: no se congeló la base ni se generaron metas: {str(e)[:200]}")
-        print("Actualizando incorporación…"); n = c.rest.rpc("actualizar_incorporacion")
+                print(f"  metas generadas para {c.rest.rpc('generar_metas', {'p_reemplazar': False}, espera=ESPERA_RECALCULO)} meses")
+            except (RuntimeError, requests.exceptions.Timeout) as e:
+                print(f"  AVISO: no se congeló la base ni se generaron metas: {str(e)[:200]}"
+                      " · córrelo en el SQL Editor (docs/reportes/C-02-produccion.md §2b, pasos 3 y 4)")
+        print("Actualizando incorporación…"); n = c.rest.rpc("actualizar_incorporacion", espera=ESPERA_RECALCULO)
         print(f"  expedientes revisados: {n}")
 
     print("\n== Renglones " + ("leídos (en seco) ==" if a.en_seco else "cargados =="))

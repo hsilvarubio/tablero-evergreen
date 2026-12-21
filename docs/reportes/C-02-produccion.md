@@ -82,6 +82,99 @@ python scripts/cargar_datos.py --entorno prod --carpeta "C:\Datos\CRM-beta" --so
   ```
   Desde la pantalla, Admin → Cargas de datos → "Congelar cuentas base" (escribiendo CONGELAR) hace lo mismo que la primera línea.
 
+## 2b. Si la corrida 3 se corta en los recálculos: terminarla en el SQL Editor
+
+**Qué pasó en producción (21 dic):** la corrida 3 falló dos veces con `ReadTimeout` (120 s) en `recalcular_zonas`, aun después del `vacuum`. Los datos de la corrida sí quedaron cargados: catálogos, regiones, clientes, contactos, histórico, prospectos y Crédito Express. La causa estaba en el script: el cliente HTTP esperaba 120 s, menos que los 3 min que el `service_role` le da a cada consulta en la base (0006). Recién cargada la serie completa, `recalcular_zonas` tiene que asignar zona a los ~417 mil renglones de ventas y tarda más de 120 s. El script cortaba antes de que la base contestara.
+
+**Corrección del script:**
+- Los recálculos de después de la carga (`recalcular_zonas`, `recalcular_potencial`, `congelar_base`, `generar_metas` y `actualizar_incorporacion`) ahora esperan `ESPERA_RECALCULO` = 240 s, más que los 3 min de la base. Así, si la base los corta, se ve su error real (`canceling statement due to statement timeout`) y no un `ReadTimeout`.
+- Los lotes y las consultas cortas siguen con 120 s.
+- Si un recálculo falla, el script avisa que los datos ya quedaron cargados y remite a esta sección.
+
+**Para terminar la corrida 3 a mano.** En el SQL Editor no rige el límite de 3 min del `service_role`. Selecciona y ejecuta **un paso a la vez**, en orden; cada paso empieza con su propio `set statement_timeout`. El SQL Editor entra como `postgres` sin sesión de usuario, y las funciones lo aceptan como servicio (`es_servicio()`). Los valores esperados son los de desarrollo, que tiene los mismos archivos.
+
+```sql
+-- Paso 0. Revisión previa: la base y las metas todavía no existen porque la corrida no llegó ahí.
+select (select count(*) from public.cuentas_base) as cuentas_base,     -- esperado: 0
+       (select count(*) from public.metas_fuente) as metas_fuente;     -- esperado: 0 (si no, en el paso 4 usa true)
+
+-- Paso 1. Zonas de clientes, ventas, histórico, prospectos y cuentas (es lo que se cortó).
+set statement_timeout = '15min';
+select public.recalcular_zonas();               -- devuelve una celda vacía (void). Varios minutos.
+-- Se puede repetir sin riesgo: solo cambia renglones cuya zona no coincide ("is distinct from"). Es posible que la
+-- base sí lo haya terminado aunque el script se cortara; si es así, esta vez es rápido.
+
+-- Paso 2. Potencial y participación (D-50).
+set statement_timeout = '15min';
+select public.recalcular_potencial();           -- devuelve los clientes recalculados: 38,145 en dev
+
+-- Paso 3. Congelar las cuentas base (D-46). Solo porque el paso 0 dio 0.
+set statement_timeout = '15min';
+select public.congelar_base();
+-- devuelve un jsonb: "meses": 12, "cuentas": 2771, "cuentas_historico": 0,
+-- "lista_meses": "2025-12,2026-01,…,2026-11" y "bases" con F1, F3, TOTAL y los 4 subsegmentos.
+
+-- Paso 4. Metas por fuente y por EDN (D-47, D-48), como la primera carga del script: sin reemplazar.
+set statement_timeout = '15min';
+select public.generar_metas(false);            -- devuelve 13 (dic 2026 a dic 2027); metas_fuente queda con 39 renglones (13 × 3)
+-- Si el paso 0 dio metas_fuente > 0: select public.generar_metas(true);  (sobrescribe ediciones manuales, T-14)
+
+-- Paso 5. Paso automático a Incorporado y primeras compras.
+set statement_timeout = '15min';
+select public.actualizar_incorporacion();      -- devuelve los expedientes revisados (en dev, 0)
+
+-- Paso 6. SOLO, fuera de una transacción: el paso 1 reescribió la zona de muchos renglones de ventas.
+vacuum (analyze) public.ventas;
+```
+
+**Verificación final.** Una sola consulta; debe coincidir con desarrollo:
+
+```sql
+with conf as (
+  select valor as base_meses,
+         array_length(string_to_array(valor, ','), 1) as meses
+  from public.configuracion where clave = 'base_meses'
+),
+base as (
+  select coalesce(segmento, 'SIN SEGMENTO') as segmento, count(*) as cuentas
+  from public.cuentas_base group by 1
+),
+fuentes as (
+  select anio, mes, fuente, round(sum(unidades)) as piezas
+  from public.v_ventas_fuente
+  where (anio, mes) in ((2025, 12), (2026, 12))
+  group by anio, mes, fuente
+)
+select 'base_meses' as que, (select meses from conf)::text || ' meses: ' || (select base_meses from conf) as valor
+union all
+select 'cuentas base · ' || segmento, cuentas::text from base
+union all
+select 'cuentas base · TOTAL', (select count(*) from public.cuentas_base)::text
+union all
+select 'piezas ' || anio || '-' || lpad(mes::text, 2, '0') || ' · ' || fuente, piezas::text
+from (select * from fuentes
+      union all
+      select anio, mes, 'TOTAL', sum(piezas) from fuentes group by anio, mes) f
+order by 1;
+```
+
+| que | esperado (dev, mismos archivos) |
+|---|---|
+| base_meses | `12 meses: 2025-12,2026-01,2026-02,2026-03,2026-04,2026-05,2026-06,2026-07,2026-08,2026-09,2026-10,2026-11` |
+| cuentas base · TYCMORS | 2,434 |
+| cuentas base · MAYOREO | 175 |
+| cuentas base · CUENTAS NACIONALES | 71 |
+| cuentas base · CUENTAS LOCALES | 51 |
+| cuentas base · COMERCIAL SIN CLASIFICAR | 40 |
+| cuentas base · TOTAL | 2,771 |
+| piezas 2025-12 · F1 / F2 / F3 / OTROS / TOTAL | 6,266 / 22 / 99 / −23 / 6,364 |
+| piezas 2026-12 · F1 / F2 / F3 / OTROS / TOTAL | 3,180 / 547 / 116 / 176 / 4,019 |
+
+Cómo leerla:
+- F1+F2+F3+Otros = total (D-45). Los totales son los controles de ARIA: dic 2025 6,364 y dic 2026 al 19 4,019.
+- En dic 2025, F1 se lleva casi todo porque ese mes ya está dentro de la ventana de la base. "Otros" negativo son devoluciones netas de clientes que no son base. F2 = 22 son compras de cuentas nuevas antes del corte del 1 dic 2026: para la meta F2 solo cuentan desde el corte (T-12).
+- Si `base_meses` no da 12 meses o el total de cuentas no da 2,771, detente y avísame con el resultado exacto, antes de seguir con la página.
+
 ## 3. Pasos manuales
 
 1. **Ejecutivas de negociación (T-17).** La tabla `ejecutivas_negociacion` nace con EJECUTIVO6 (Ilse R.) y EJECUTIVO7 (Gladys A.) sin usuario. Cuando existan sus usuarios con rol `negociacion`, ligalos para que vean sus tripartitas:
