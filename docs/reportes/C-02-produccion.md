@@ -91,6 +91,8 @@ python scripts/cargar_datos.py --entorno prod --carpeta "C:\Datos\CRM-beta" --so
 - Los lotes y las consultas cortas siguen con 120 s.
 - Si un recálculo falla, el script avisa que los datos ya quedaron cargados y remite a esta sección.
 
+**Archivos listos para pegar:** `supabase/manual/c02/01_revision_previa.sql` … `08_verificacion.sql`, un paso por archivo, con lo que debe devolver al inicio. Todos juntos están en `supabase/manual/c02_recalculos_produccion.sql`. El SQL de abajo es el mismo.
+
 **Para terminar la corrida 3 a mano.** En el SQL Editor no rige el límite de 3 min del `service_role`. Selecciona y ejecuta **un paso a la vez**, en orden; cada paso empieza con su propio `set statement_timeout`. El SQL Editor entra como `postgres` sin sesión de usuario, y las funciones lo aceptan como servicio (`es_servicio()`). Los valores esperados son los de desarrollo, que tiene los mismos archivos.
 
 ```sql
