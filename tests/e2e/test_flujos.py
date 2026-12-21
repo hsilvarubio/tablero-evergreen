@@ -411,3 +411,71 @@ def test_c02_e5_tripartita_en_las_4_agendas(navegador, servidor, usuarios, adm):
     finally:
         _rest(adm, "PATCH", f"ejecutivas_negociacion?clave=eq.{clave}", json={"perfil_id": previo})
 
+
+# ------------------------------------------------------------------ C02-E6
+COLS_VENTAS = ["Fecha", "Anio", "Mes", "IdCliente", "Cliente", "Segmento", "Subsegmento", "Agrupador", "LineaNegocio",
+               "Familia", "Producto", "Sucursal", "Ejecutivo", "Venta", "Utilidad_Bruta", "Unidades", "Zona"]
+
+
+def _excel_sintetico(ruta):
+    """Ventas sintéticas de ene 2030 (mes ficticio) con los casos de limpieza del script."""
+    import pandas as pd
+    filas = []
+    for i in range(1, 41):
+        filas.append([f"2030-01-{1 + i % 28:02d}", 2030, 1, f"PRUEBA_V{i % 7}", f"PRUEBA_Cliente {i % 7}", "TYCMORS",
+                      "GRANDES TRANSPORTISTAS" if i % 2 else "PEQUEÑOS TRANSPORTISTAS", "", "LlantaCamion" if i % 5 else "Rin",
+                      "HANKOOK", f"PRUEBA_P{i}", "PRUEBA_SUC1", "", f"${i * 1000:,}", f"({i})" if i % 9 == 0 else f"{i * 10}", i % 4 + 1, ""])
+    filas.append(["2030-01-05", 2030, 1, "", "sin id", "TYCMORS", "", "", "LlantaCamion", "", "", "", "", "$1", "1", 1, ""])
+    filas.append([None, None, None, None, None, "Total general", None, None, None, None, None, None, None, "$999", None, 999, None])
+    filas.append([None, None, None, None, None, "Filtros aplicados: algo", None, None, None, None, None, None, None, None, None, None, None])
+    import datetime as _dt
+    filas[0][0] = _dt.datetime(2030, 1, 2)  # celda de tipo fecha, como la trae el ERP
+    filas[1][0] = _dt.datetime(2030, 1, 31)
+    pd.DataFrame(filas, columns=COLS_VENTAS).to_excel(ruta, index=False)
+
+
+def test_c02_e6_carga_de_ventas_desde_admin_igual_que_el_script(pagina, usuarios, adm, tmp_path):
+    from cargar_datos import SUBSEG_META, leer_ventas
+    ruta = tmp_path / "VENTAS_2030_01.xlsx"
+    _excel_sintetico(ruta)
+    filas, descartadas = leer_ventas(ruta)
+    lc = sum(f["unidades"] or 0 for f in filas if f["linea_negocio"] == "LlantaCamion")
+    pilar = sum(f["unidades"] or 0 for f in filas if f["linea_negocio"] == "LlantaCamion" and f["segmento"] == "TYCMORS"
+                and f["subsegmento"] in SUBSEG_META)
+    try:
+        pagina.consola = []
+        pagina.on("console", lambda m: m.type == "error" and pagina.consola.append(m.text))
+        entrar(pagina, BASE_URL, usuarios["admin"])
+        pagina.goto(BASE_URL + "/#/admin")
+        pagina.wait_for_selector("#cargas")
+        pagina.select_option("#carga-tipo", "ventas")
+        pagina.set_input_files("#carga-archivo", str(ruta))
+        pagina.get_by_role("button", name="Leer archivo").click()
+        try:
+            pagina.wait_for_selector("#resumen-carga", timeout=60000)
+        except Exception:
+            raise AssertionError(pagina.inner_text("#cargas")[-300:] + str(pagina.errores) + str(getattr(pagina, "consola", "")))
+        res = pagina.inner_text("#resumen-carga")
+        assert f"{len(filas)} renglones" in res and f"{descartadas} descartados" in res, res
+        fila_mes = pagina.locator("#resumen-carga tr", has_text="2030").inner_text()
+        assert f"{lc:,.0f}" in fila_mes and f"{pilar:,.0f}" in fila_mes, (fila_mes, lc, pilar)
+        pagina.get_by_role("button", name="Confirmar carga").click()
+        pagina.wait_for_selector("text=Carga guardada", timeout=90000)
+        n = _rest(adm, "GET", "ventas", params={"select": "id", "anio": "eq.2030", "mes": "eq.1"},
+                  headers={"Prefer": "count=exact", "Range": "0-0"}).headers["content-range"].split("/")[1]
+        assert int(n) == len(filas)
+        assert not pagina.errores
+    finally:
+        _rest(adm, "DELETE", "ventas?anio=eq.2030", headers={"Prefer": "return=minimal"})
+        _rest(adm, "DELETE", "cargas?archivo=eq.VENTAS_2030_01.xlsx", headers={"Prefer": "return=minimal"})
+
+
+@pytest.mark.parametrize("rol", ["direccion", "puente", "edn"])
+def test_c02_e6_no_admin_no_ve_ni_usa_cargas(pagina, usuarios, rol):
+    entrar(pagina, BASE_URL, usuarios[rol])
+    r = pagina.evaluate("""async () => {
+      const { sb } = await import('/js/supabase.js');
+      const x = await sb.rpc('carga_iniciar', { p_tipo: 'ventas', p_archivo: 'x.xlsx' });
+      return x.error ? x.error.message : 'sin error';
+    }""")
+    assert "Solo el administrador" in r
