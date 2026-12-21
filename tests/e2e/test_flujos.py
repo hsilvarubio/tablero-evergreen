@@ -320,9 +320,14 @@ def test_e8_edn_no_recibe_margen_en_tablero(movil, usuarios):
 
 
 def test_e8_tablero_direccion_carga_rapido_con_margen(pagina, usuarios):
+    fallas = []
+    pagina.on("response", lambda r: r.status >= 400 and fallas.append(f"{r.status} {r.url[-60:]} {r.text()[:300]}"))
     t0 = time.time()
     entrar(pagina, BASE_URL, usuarios["direccion"])
-    pagina.wait_for_selector("text=Llanta Camión total", timeout=15000)
+    try:
+        pagina.wait_for_selector("text=Llanta Camión total", timeout=15000)
+    except Exception:
+        raise AssertionError(pagina.inner_text("main")[-200:] + str(pagina.errores) + str(fallas))
     assert time.time() - t0 < 6  # login + tablero; el tablero solo debe tardar < 3 s
     pagina.wait_for_selector("text=Proyecto Pilar 1 · De dónde salen")
     assert "Ventas registradas al" in pagina.inner_text("#datos-al")   # D-44, siempre visible

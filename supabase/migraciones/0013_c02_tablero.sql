@@ -148,20 +148,29 @@ begin
   create temporary table if not exists _t (anio int, mes int, fecha date, idcliente text, segmento text, subsegmento text,
     unidades numeric, venta numeric, utilidad numeric, mezcla text, pilar boolean, fuente text) on commit drop;
   truncate pg_temp._t;
+  -- Lee ventas directo (no la vista) para que el índice parcial cubriente de 0018 resuelva todo sin tocar la tabla:
+  -- los renglones de Llanta Camión están dispersos entre ~400 mil y leerlos en frío tardaba segundos.
+  -- Misma regla de fuente que v_ventas_fuente (fuente_venta). Función SECURITY DEFINER: el EDN se filtra por v_zona.
   insert into pg_temp._t
-  select f.anio, f.mes, f.fecha, f.idcliente, coalesce(f.segmento, 'SIN SEGMENTO'), f.subsegmento, f.unidades,
-         f.venta, coalesce(v.utilidad_bruta, 0), f.mezcla,
-         (f.segmento = 'TYCMORS' and coalesce(s.cuenta_meta, false)), f.fuente
-  from public.v_ventas_fuente f
-  join public.ventas v on v.id = f.id
-  left join public.subsegmentos s on s.subsegmento = f.subsegmento
-  left join public.sucursales su on su.sucursal = f.sucursal
-  where (v_plaza is null or public.normalizar(su.ciudad) = public.normalizar(v_plaza) or public.normalizar(f.plaza) = public.normalizar(v_plaza))
-    and (v_suc is null or f.sucursal = v_suc)
-    and (v_zona is null or f.zona = v_zona)
-    -- Ventana: desde enero del año anterior (gráfica, mes anterior y mismo mes del año anterior). Con la serie
-    -- completa desde 2025 (~370 mil renglones) leer todo rebasaría los 8 s de la API.
-    and (f.anio, f.mes) >= (v_anio - 1, 1);
+  select v.anio, v.mes, v.fecha, v.idcliente, coalesce(v.segmento, 'SIN SEGMENTO'), v.subsegmento, coalesce(v.unidades, 0),
+         coalesce(v.venta, 0), coalesce(v.utilidad_bruta, 0), public.mezcla_familia(v.familia),
+         (v.segmento = 'TYCMORS' and coalesce(s.cuenta_meta, false)),
+         public.fuente_venta(v.segmento, r.region, cb.idcliente is not null, s.cuenta_meta)
+  from public.ventas v
+  left join public.regiones r on r.sucursal = v.sucursal
+  left join public.cuentas_base cb on cb.idcliente = v.idcliente
+  left join public.subsegmentos s on s.subsegmento = v.subsegmento
+  left join public.sucursales su on su.sucursal = v.sucursal
+  where v.linea_negocio = 'LlantaCamion'
+    and (v_plaza is null or public.normalizar(su.ciudad) = public.normalizar(v_plaza) or public.normalizar(r.plaza) = public.normalizar(v_plaza))
+    and (v_suc is null or v.sucursal = v_suc)
+    and (v_zona is null or v.zona = v_zona)
+    -- Ventana: desde enero del año anterior (gráfica, mes anterior y mismo mes del año anterior).
+    and (v.anio, v.mes) >= (v_anio - 1, 1);
+  -- Las agregaciones de abajo filtran _t por mes y por fuente/día muchas veces: índices y estadísticas.
+  create index if not exists _t_anio_mes on pg_temp._t (anio, mes);
+  create index if not exists _t_fuente_fecha on pg_temp._t (fuente, fecha);
+  analyze pg_temp._t;
 
   create temporary table if not exists _u (anio int, mes int, idcliente text, subsegmento text, unidades numeric,
     venta numeric, utilidad numeric, mezcla text) on commit drop;

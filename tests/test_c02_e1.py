@@ -485,8 +485,12 @@ def test_lectura_por_rol(seguridad, rol):
               "credito_express_entregas"]:
         como_uno(cn, uid, f"select count(*) from public.{t}")  # no falla
     assert como_uno(cn, uid, "select count(*) from public.regiones where sucursal = %s", (SUC1,)) == 1
-    assert como_uno(cn, uid, "select count(*) from public.configuracion where clave = 'margen_objetivo'") == 1
-    assert como_uno(cn, uid, "select count(*) from public.credito_express_entregas where idcliente = 'PRUEBA_SQL_CE1'") == 1
+    # D-25: el margen objetivo solo lo leen los roles con margen (política configuracion_leer).
+    assert como_uno(cn, uid, "select count(*) from public.configuracion where clave = 'margen_objetivo'") == (
+        1 if rol in ROLES_MARGEN else 0)
+    # cee_leer: roles con margen, y el EDN solo para clientes de su zona (PRUEBA_SQL_CE1 no tiene ficha ni zona).
+    assert como_uno(cn, uid, "select count(*) from public.credito_express_entregas where idcliente = 'PRUEBA_SQL_CE1'") == (
+        1 if rol in ROLES_MARGEN else 0)
     assert como_uno(cn, uid, "select count(*) from public.cuentas_base where idcliente = 'PRUEBA_SQL_CB1'") == 1
     ve_ce = como_uno(cn, uid, "select count(*) from public.credito_express where idcliente = 'PRUEBA_SQL_CE1'")
     assert ve_ce == (1 if rol in ROLES_MARGEN else 0)

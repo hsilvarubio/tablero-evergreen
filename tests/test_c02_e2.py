@@ -257,11 +257,9 @@ def test_clientes_ant_cero_si_la_fuente_no_tuvo_clientes(usuarios):
 
 def test_clientes_ant_null_si_el_mes_anterior_no_existe(usuarios):
     cn, u = usuarios
-    if uno(cn, "select exists (select 1 from public.ventas where anio = 2025 and mes = 12)"):
-        pytest.skip("Dev tiene ventas de dic 2025")
-    res = _tablero(cn, u["direccion"], {"anio": 2026, "mes": 1})
-    if uno(cn, "select exists (select 1 from public.ventas where anio = 2026 and mes = 1)"):
-        pytest.skip("Dev tiene ventas de ene 2026")
+    # Con la serie completa (desde ene 2025), el primer mes cargado es el que no tiene mes anterior.
+    anio, mes = cn.execute("select anio, mes from public.ventas order by anio, mes limit 1").fetchone()
+    res = _tablero(cn, u["direccion"], {"anio": anio, "mes": mes})
     assert all(x["clientes_ant"] is None for x in res["pilar"]["fuentes"])
     assert res["total"]["anterior"]["hay_dato"] is False
 

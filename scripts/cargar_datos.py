@@ -649,6 +649,7 @@ def main() -> None:
                     help="lee y limpia los archivos sin conectarse a ninguna base; imprime conteos y controles")
     ap.add_argument("--carpeta", required=True)
     ap.add_argument("--perfil", action="store_true")
+    ap.add_argument("--anio", type=int, help="solo los archivos de ventas de ese año (VENTAS_AAAA_MM.xlsx o VENTAS_MMM_AAAA.csv); carga parcial: no congela la base")
     ap.add_argument("--solo", help="tablas a cargar separadas por coma (sucursales,zonas,regiones,productos,clientes,"
                                    "contactos,ventas,hist,prospectos,credito)")
     a = ap.parse_args()
@@ -681,6 +682,10 @@ def main() -> None:
     zonas, regiones = uno(carpeta, "zonas.csv"), uno(carpeta, "REGIONES*.xlsx")
     # D-60: Excel del ERP o CSV. Si un mes viene en dos archivos, queda el último (se avisa).
     ventas = sorted(buscar(carpeta, "VENTAS_*.csv") + buscar(carpeta, "VENTAS_*.xlsx"), key=lambda p: p.stat().st_mtime)
+    if a.anio:
+        # Carga por año (producción > 5 min completa): el año va en el nombre del archivo.
+        ventas = [v for v in ventas if re.search(rf"(?<!\d){a.anio}(?!\d)", v.stem)]
+        print(f"Ventas de {a.anio}: {len(ventas)} archivos")
     credito = uno(carpeta, "CRedito_Express_*.xlsx") or uno(carpeta, "Credito_Express_*.xlsx")
 
     clientes_f, ventas_f, productos_f, prospectos_f = [], [], set(), []
@@ -711,7 +716,10 @@ def main() -> None:
         # D-46: la base se congela una sola vez; la carga solo la crea si aún no existe. Recongelar = admin.
         # Primera carga: congela la base provisional y genera metas (T-14: no se regeneran solas después;
         # cuando llegue la venta de dic 2025–ago 2026, el admin corre congelar_base() y generar_metas(true)).
-        if c.rest.contar("cuentas_base") == 0 and c.rest.contar("ventas") > 0:
+        if a.anio:
+            print("  Carga parcial (--anio): la base no se congela. Termina los demás años y luego corre la carga sin"
+                  " --anio, que la congela si aún no existe. No la congeles a mano entre corridas.")
+        elif c.rest.contar("cuentas_base") == 0 and c.rest.contar("ventas") > 0:
             try:
                 print("Congelando cuentas base (primera vez)…"); r = c.rest.rpc("congelar_base")
                 print(f"  base: {r}")

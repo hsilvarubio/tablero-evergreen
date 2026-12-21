@@ -191,10 +191,11 @@ set search_path = public, pg_temp
 as $$ select nullif(trim(valor), '')::date from public.configuracion where clave = p_clave $$;
 
 -- Mezcla de marca por la familia de la venta (D-59).
+-- Sin search_path a propósito (igual que en 0018): no lee tablas ni es SECURITY DEFINER, y así Postgres la mete en
+-- el plan en vez de llamarla por renglón.
 create or replace function public.mezcla_familia(p_familia text)
 returns text
-language sql immutable
-set search_path = public, pg_temp
+language sql immutable parallel safe
 as $$
   select case when upper(coalesce(p_familia, '')) like '%HANKOOK%' then 'HANKOOK'
               when upper(coalesce(p_familia, '')) like '%GOODYEAR%' then 'GOODYEAR'
@@ -226,14 +227,25 @@ grant execute on function public.mezcla_familia(text) to authenticated, service_
 grant execute on function public.dias_habiles(int, int, date) to authenticated, service_role;
 
 -- ---------------------------------------------------------------- clasificación por fuente (D-45)
+-- La regla vive en una sola función: la usan la vista y el tablero (que lee ventas directo por rendimiento, 0018).
+-- Sin search_path ni SECURITY DEFINER para que Postgres la meta dentro del plan (no lee tablas).
+create or replace function public.fuente_venta(p_segmento text, p_region text, p_es_base boolean, p_cuenta_meta boolean)
+returns text
+language sql immutable parallel safe
+as $$
+  select case when p_segmento = 'TYCMORS' and upper(trim(p_region)) in ('ORIENTE', 'GUADALAJARA') then 'F3'
+              when p_es_base then 'F1'
+              when p_segmento = 'TYCMORS' and coalesce(p_cuenta_meta, false) then 'F2'
+              else 'OTROS' end
+$$;
+revoke execute on function public.fuente_venta(text, text, boolean, boolean) from public, anon;
+grant execute on function public.fuente_venta(text, text, boolean, boolean) to authenticated, service_role;
+
 -- Cada renglón de Llanta Camión cae en una sola fuente. security_invoker: el EDN solo ve su zona (RLS de ventas).
 create or replace view public.v_ventas_fuente with (security_invoker = true) as
   select v.id, v.fecha, v.anio, v.mes, v.idcliente, v.segmento, v.subsegmento, v.sucursal, v.zona, v.familia,
          coalesce(v.unidades, 0) as unidades, coalesce(v.venta, 0) as venta,
-         case when v.segmento = 'TYCMORS' and upper(trim(r.region)) in ('ORIENTE', 'GUADALAJARA') then 'F3'
-              when cb.idcliente is not null then 'F1'
-              when v.segmento = 'TYCMORS' and coalesce(s.cuenta_meta, false) then 'F2'
-              else 'OTROS' end as fuente,
+         public.fuente_venta(v.segmento, r.region, cb.idcliente is not null, s.cuenta_meta) as fuente,
          public.mezcla_familia(v.familia) as mezcla,
          r.plaza, r.region
   from public.ventas v
