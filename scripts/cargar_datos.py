@@ -142,6 +142,88 @@ def valor(fila, df, *opciones):
     return fila.get(c) if c else None
 
 
+# ------------------------------------------------------------------ lectura de archivos del ERP (D-60)
+def _df_archivo(ruta: Path, header=0):
+    import pandas as pd
+
+    if ruta.suffix.lower() == ".csv":
+        df = pd.read_csv(ruta, dtype=str, encoding="utf-8-sig")
+    else:
+        df = pd.read_excel(ruta, dtype=str, header=header)
+    df.columns = [norm_col(c) for c in df.columns]
+    return df
+
+
+def fila_ventas(f) -> dict | None:
+    """Limpia un renglón de ventas del ERP. None si se descarta (sin idcliente, Total o Filtros)."""
+    seg = texto(f.get("segmento"))
+    if seg and re.match(r"(?i)^(total|filtros)", seg):
+        return None
+    idc = clave(f.get("idcliente"))
+    fe = fecha(f.get("fecha"))
+    if not idc or not fe:
+        return None
+    return {
+        "fecha": fe, "anio": entero(f.get("anio")) or int(fe[:4]), "mes": entero(f.get("mes")) or int(fe[5:7]),
+        "idcliente": idc, "cliente": texto(f.get("cliente")), "segmento": seg,
+        "subsegmento": texto(f.get("subsegmento")), "agrupador": texto(f.get("agrupador")),
+        "linea_negocio": texto(f.get("lineanegocio")), "familia": texto(f.get("familia")),
+        "producto": texto(f.get("producto")), "sucursal": texto(f.get("sucursal")),
+        "ejecutivo": texto(f.get("ejecutivo")), "venta": numero(f.get("venta")),
+        "utilidad_bruta": numero(f.get("utilidad_bruta")), "unidades": numero(f.get("unidades")),
+    }
+
+
+def leer_ventas(ruta: Path) -> tuple[list[dict], int]:
+    df = _df_archivo(ruta)
+    filas, descartadas = [], 0
+    for f in df.to_dict("records"):
+        x = fila_ventas(f)
+        if x is None:
+            descartadas += 1
+        else:
+            filas.append(x)
+    return filas, descartadas
+
+
+def leer_regiones(ruta: Path) -> list[dict]:
+    df = _df_archivo(ruta)
+    filas, vistos = [], set()
+    for f in df.to_dict("records"):
+        suc = texto(f.get("sucursal"))
+        if not suc or suc in vistos:
+            continue
+        vistos.add(suc)
+        filas.append({"sucursal": suc, "region": (texto(f.get("region")) or "").upper(), "zona": texto(f.get("zona")),
+                      "plaza": texto(f.get("plaza")) or suc})
+    return filas
+
+
+def fecha_de_nombre(nombre: str) -> str | None:
+    """'CRedito_Express_28112026.xlsx' -> '2026-11-28'."""
+    m = re.search(r"_(\d{2})(\d{2})(\d{4})(?:\D|$)", nombre)
+    return f"{m.group(3)}-{m.group(2)}-{m.group(1)}" if m else None
+
+
+def leer_credito_express(ruta: Path) -> list[dict]:
+    """Lista de Cartera: encabezados en la fila 3."""
+    df = _df_archivo(ruta, header=2)
+    fl = fecha_de_nombre(ruta.name)
+    if not fl:
+        sys.exit(f"No encuentro la fecha de la lista en el nombre {ruta.name} (se espera _DDMMAAAA).")
+    filas, vistos = [], set()
+    for f in df.to_dict("records"):
+        idc = clave(valor(f, df, "no", "no_", "numero"))
+        if not idc or not re.fullmatch(r"\d+", idc) or idc in vistos:
+            continue  # renglones de totales o vacíos
+        vistos.add(idc)
+        filas.append({"idcliente": idc, "cliente": texto(f.get("cliente")), "tipo": texto(f.get("tipocliente")),
+                      "plazo": texto(f.get("plazo")), "limite": numero(f.get("limitecredito")),
+                      "saldo": numero(valor(f, df, "saldo", "total")), "vencido": numero(f.get("vencido")),
+                      "fecha_lista": fl, "archivo": ruta.name})
+    return filas
+
+
 # ------------------------------------------------------------------ REST
 class Rest:
     def __init__(self, url: str, llave: str):
@@ -353,37 +435,50 @@ class Carga:
 
     # --- ventas (reemplaza los meses de cada archivo) ---
     def ventas(self, archivos: list[Path]):
-        import pandas as pd
-
-        todas = []
+        todas, vistos = [], {}
         for archivo in archivos:
-            df = pd.read_csv(archivo, dtype=str, encoding="utf-8-sig")
-            df.columns = [norm_col(c) for c in df.columns]
-            filas = []
-            for f in df.to_dict("records"):
-                fe = fecha(f.get("fecha"))
-                idc = clave(f.get("idcliente"))
-                if not fe or not idc:
-                    continue
-                filas.append({
-                    "fecha": fe, "anio": entero(f.get("anio")) or int(fe[:4]), "mes": entero(f.get("mes")) or int(fe[5:7]),
-                    "idcliente": idc, "cliente": texto(f.get("cliente")), "segmento": texto(f.get("segmento")),
-                    "subsegmento": texto(f.get("subsegmento")), "agrupador": texto(f.get("agrupador")),
-                    "linea_negocio": texto(f.get("lineanegocio")), "familia": texto(f.get("familia")),
-                    "producto": texto(f.get("producto")), "sucursal": texto(f.get("sucursal")),
-                    "ejecutivo": texto(f.get("ejecutivo")), "venta": numero(f.get("venta")),
-                    "utilidad_bruta": numero(f.get("utilidad_bruta")), "unidades": numero(f.get("unidades")),
-                })
+            filas, descartadas = leer_ventas(archivo)
             meses = sorted({(x["anio"], x["mes"]) for x in filas})
+            for am in meses:
+                if am in vistos:
+                    print(f"  AVISO {archivo.name} trae {am[0]}-{am[1]:02d}, que ya venía en {vistos[am]}: queda el último archivo")
+                vistos[am] = archivo.name
             for a, m in meses:
                 self.rest.borrar("ventas", f"anio=eq.{a}&mes=eq.{m}")
+            todas = [x for x in todas if (x["anio"], x["mes"]) not in set(meses)]
             carga_id = self.bitacora("ventas", archivo.name, len(filas))
             for x in filas:
                 x["carga_id"] = carga_id
             self.rest.insertar("ventas", filas)
             todas.extend(filas)
-            print(f"  ventas {archivo.name}: {len(filas)} renglones, meses {meses}")
+            print(f"  ventas {archivo.name}: {len(filas)} renglones, meses {meses}"
+                  + (f"; descartadas {descartadas} filas sin idcliente o de Total/Filtros" if descartadas else ""))
         return todas
+
+    # --- REGIONES (D-61) ---
+    def regiones(self, archivo: Path):
+        filas = leer_regiones(archivo)
+        self.rest.borrar("regiones", "sucursal=not.is.null")
+        self.rest.insertar("regiones", filas)
+        self.bitacora("regiones", archivo.name, len(filas))
+        if not isinstance(self.rest, SinBase):
+            en_regiones = {f["sucursal"] for f in filas}
+            sucs = {x["sucursal"] for x in self.rest._r("GET", "sucursales?select=sucursal").json()}
+            sin = sorted(s for s in sucs - en_regiones if not s.startswith("PRUEBA"))
+            print(f"  regiones: {len(filas)} sucursales; plazas {len({f['plaza'] for f in filas})}; "
+                  f"regiones {sorted({f['region'] for f in filas})}")
+            if sin:
+                print(f"  AVISO sucursales del catálogo sin renglón en REGIONES: {len(sin)} {sin}")
+        return filas
+
+    # --- Crédito Express (D-57): reemplazo completo ---
+    def credito_express(self, archivo: Path):
+        filas = leer_credito_express(archivo)
+        self.rest.borrar("credito_express", "idcliente=not.is.null")
+        self.rest.insertar("credito_express", filas)
+        self.bitacora("credito_express", archivo.name, len(filas))
+        print(f"  crédito express: {len(filas)} clientes, lista del {filas[0]['fecha_lista'] if filas else '—'}")
+        return filas
 
     # --- histórico mensual (hoja Ventas de Evergreen) ---
     def ventas_hist(self, evergreen: Path):
@@ -458,35 +553,47 @@ def requests_quote(s: str) -> str:
 
 # ------------------------------------------------------------------ controles
 def controles(c: Carga, clientes, ventas, productos, prospectos, en_seco=False):
+    """Controles calculados, sin cifras "esperadas" fijas (D-60)."""
     print("\n== Controles ==")
-    print(f"clientes: {len(clientes)} (esperado 38,145)")
-    if en_seco:
-        print(f"contactos: {c.rest.renglones.get('contactos_crm', 0)} (esperado 26,923)")
-        if prospectos:
-            print(f"prospectos Top Evergreen: {sum(1 for x in prospectos if x['en_top'])} (esperado 1,037)")
-    print(f"ventas (archivos de esta carga): {len(ventas)} (esperado sep–19 nov 50,010)")
-    cuentas = {x["cuenta"] for x in clientes if x["cuenta"]}
-    ids = {v["idcliente"] for v in ventas}
-    sin = ids - cuentas
-    print(f"cruce ventas.idcliente -> clientes.cuenta: {len(ids) - len(sin)}/{len(ids)} "
-          f"({100 * (len(ids) - len(sin)) / max(len(ids), 1):.1f}%)" + (f"  AVISO {len(sin)} sin cliente" if sin else ""))
-    total: dict[tuple[int, int], float] = {}
-    for v in ventas:
-        if v["linea_negocio"] == "LlantaCamion":
-            total[(v["anio"], v["mes"])] = total.get((v["anio"], v["mes"]), 0) + (v["unidades"] or 0)
-    for (a, m), p in sorted(total.items()):
-        print(f"piezas Llanta Camión total (D-20) {a}-{m:02d}: {p:,.0f}" + ("  (control 5,078)" if (a, m) == (2026, 9) else "")
-              + ("  (control 5,594)" if (a, m) == (2026, 10) else ""))
-    piezas: dict[tuple[int, int], float] = {}
-    for v in ventas:
-        if v["segmento"] == "TYCMORS" and v["linea_negocio"] == "LlantaCamion" and v["subsegmento"] in SUBSEG_META:
-            piezas[(v["anio"], v["mes"])] = piezas.get((v["anio"], v["mes"]), 0) + (v["unidades"] or 0)
-    for (a, m), p in sorted(piezas.items()):
-        print(f"piezas Proyecto Pilar 1 (D-38) {a}-{m:02d}: {p:,.0f}" + ("  (control 2,771)" if (a, m) == (2026, 9) else "")
-              + ("  (control 3,144)" if (a, m) == (2026, 10) else ""))
-    if productos:
-        prods = {v["producto"] for v in ventas if v["producto"]}
-        print(f"productos de ventas encontrados en catálogo: {len(prods & productos)}/{len(prods)}")
+    if clientes:
+        print(f"clientes: {len(clientes):,}")
+    if en_seco and c.rest.renglones.get("contactos_crm"):
+        print(f"contactos: {c.rest.renglones['contactos_crm']:,}")
+    if prospectos:
+        print(f"prospectos Top Evergreen: {sum(1 for x in prospectos if x['en_top']):,}")
+    if ventas:
+        print(f"ventas (archivos de esta carga): {len(ventas):,}")
+        if clientes:
+            cuentas = {x["cuenta"] for x in clientes if x["cuenta"]}
+            ids = {v["idcliente"] for v in ventas}
+            sin = ids - cuentas
+            print(f"cruce ventas.idcliente -> clientes.cuenta: {len(ids) - len(sin)}/{len(ids)} "
+                  f"({100 * (len(ids) - len(sin)) / max(len(ids), 1):.1f}%)" + (f"  AVISO {len(sin)} sin cliente" if sin else ""))
+        total: dict[tuple[int, int], float] = {}
+        pilar: dict[tuple[int, int], float] = {}
+        ult: dict[tuple[int, int], str] = {}
+        for v in ventas:
+            am = (v["anio"], v["mes"])
+            ult[am] = max(ult.get(am, ""), v["fecha"])
+            if v["linea_negocio"] == "LlantaCamion":
+                total[am] = total.get(am, 0) + (v["unidades"] or 0)
+                if v["segmento"] == "TYCMORS" and v["subsegmento"] in SUBSEG_META:
+                    pilar[am] = pilar.get(am, 0) + (v["unidades"] or 0)
+        for am in sorted(total):
+            print(f"piezas Llanta Camión {am[0]}-{am[1]:02d} (al {ult[am]}): total {total[am]:,.0f} · Pilar 1 {pilar.get(am, 0):,.0f}")
+        if productos:
+            prods = {v["producto"] for v in ventas if v["producto"]}
+            print(f"productos de ventas encontrados en catálogo: {len(prods & productos)}/{len(prods)}")
+    if not en_seco:
+        try:
+            filas = c.rest.rpc("controles_fuentes") or []
+            print("piezas por fuente (D-45; F1+F2+F3+Otros = total):")
+            for f in filas:
+                suma = f["F1"] + f["F2"] + f["F3"] + f["OTROS"]
+                print(f"  {f['anio']}-{f['mes']:02d}: total {f['total']:,.0f} · F1 {f['F1']:,.0f} · F2 {f['F2']:,.0f} · "
+                      f"F3 {f['F3']:,.0f} · Otros {f['OTROS']:,.0f}" + ("" if abs(suma - f["total"]) < 0.01 else "  AVISO no cuadra"))
+        except RuntimeError as e:
+            print(f"  (controles por fuente no disponibles: {str(e)[:120]})")
     if prospectos and not en_seco:
         ciudades = {x["ciudad"] for x in prospectos if x["ciudad"]}
         sin_zona = c.rest.contar("prospectos", "zona=is.null")
@@ -536,8 +643,8 @@ def main() -> None:
                     help="lee y limpia los archivos sin conectarse a ninguna base; imprime conteos y controles")
     ap.add_argument("--carpeta", required=True)
     ap.add_argument("--perfil", action="store_true")
-    ap.add_argument("--solo", help="tablas a cargar separadas por coma (sucursales,zonas,productos,clientes,"
-                                   "contactos,ventas,hist,prospectos)")
+    ap.add_argument("--solo", help="tablas a cargar separadas por coma (sucursales,zonas,regiones,productos,clientes,"
+                                   "contactos,ventas,hist,prospectos,credito)")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     carpeta = Path(a.carpeta)
@@ -561,17 +668,22 @@ def main() -> None:
         if a.entorno == "prod":
             confirmar_produccion("CARGAR PRODUCCION")
         c = Carga(Rest(url, llave), a.entorno)
-    solo = set((a.solo or "sucursales,zonas,productos,clientes,contactos,ventas,hist,prospectos").split(","))
+    solo = set((a.solo or "sucursales,zonas,regiones,productos,clientes,contactos,ventas,hist,prospectos,credito").split(","))
 
     evergreen = uno(carpeta, "Evergreen_Base_Clientes_TyCMORS*.xlsx")
     crm, cont, cat = uno(carpeta, "CRM*.xlsx"), uno(carpeta, "CONTACTOS*.xlsx"), uno(carpeta, "CAT_Grupos*.xlsx")
-    zonas, ventas = uno(carpeta, "zonas.csv"), buscar(carpeta, "VENTAS_*.csv")
+    zonas, regiones = uno(carpeta, "zonas.csv"), uno(carpeta, "REGIONES*.xlsx")
+    # D-60: Excel del ERP o CSV. Si un mes viene en dos archivos, queda el último (se avisa).
+    ventas = sorted(buscar(carpeta, "VENTAS_*.csv") + buscar(carpeta, "VENTAS_*.xlsx"), key=lambda p: p.stat().st_mtime)
+    credito = uno(carpeta, "CRedito_Express_*.xlsx") or uno(carpeta, "Credito_Express_*.xlsx")
 
     clientes_f, ventas_f, productos_f, prospectos_f = [], [], set(), []
     if evergreen and "sucursales" in solo:
         print("Cargando sucursales…"); c.sucursales(evergreen)
     if zonas and "zonas" in solo:
         print("Cargando zonas…"); c.zonas(zonas)
+    if regiones and "regiones" in solo:
+        print("Cargando regiones…"); c.regiones(regiones)
     if cat and "productos" in solo:
         print("Cargando productos…"); productos_f = c.productos(cat)
     if crm and "clientes" in solo:
@@ -584,16 +696,29 @@ def main() -> None:
         print("Cargando histórico mensual…"); c.ventas_hist(evergreen)
     if evergreen and "prospectos" in solo:
         print("Cargando prospectos…"); prospectos_f = c.prospectos(evergreen)
+    if credito and "credito" in solo:
+        print("Cargando Crédito Express…"); c.credito_express(credito)
 
     if not a.en_seco:
         print("Recalculando zonas…"); c.rest.rpc("recalcular_zonas")
+        print("Recalculando potencial y participación…"); c.rest.rpc("recalcular_potencial")
+        # D-46: la base se congela una sola vez; la carga solo la crea si aún no existe. Recongelar = admin.
+        # Primera carga: congela la base provisional y genera metas (T-14: no se regeneran solas después;
+        # cuando llegue la venta de dic 2025–ago 2026, el admin corre congelar_base() y generar_metas(true)).
+        if c.rest.contar("cuentas_base") == 0 and c.rest.contar("ventas") > 0:
+            try:
+                print("Congelando cuentas base (primera vez)…"); r = c.rest.rpc("congelar_base")
+                print(f"  base: {r}")
+                print(f"  metas generadas para {c.rest.rpc('generar_metas', {'p_reemplazar': False})} meses")
+            except RuntimeError as e:
+                print(f"  AVISO: no se congeló la base ni se generaron metas: {str(e)[:200]}")
         print("Actualizando incorporación…"); n = c.rest.rpc("actualizar_incorporacion")
         print(f"  expedientes revisados: {n}")
 
     print("\n== Renglones " + ("leídos (en seco) ==" if a.en_seco else "cargados =="))
     for tabla, archivo, n in c.resumen:
         print(f"  {tabla:22} {n:>8,}  ({archivo})")
-    if clientes_f and ventas_f:
+    if clientes_f or ventas_f or not a.en_seco:
         controles(c, clientes_f, ventas_f, productos_f, prospectos_f, a.en_seco)
 
 
