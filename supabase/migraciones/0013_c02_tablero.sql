@@ -158,7 +158,10 @@ begin
   left join public.sucursales su on su.sucursal = f.sucursal
   where (v_plaza is null or public.normalizar(su.ciudad) = public.normalizar(v_plaza) or public.normalizar(f.plaza) = public.normalizar(v_plaza))
     and (v_suc is null or f.sucursal = v_suc)
-    and (v_zona is null or f.zona = v_zona);
+    and (v_zona is null or f.zona = v_zona)
+    -- Ventana: desde enero del año anterior (gráfica, mes anterior y mismo mes del año anterior). Con la serie
+    -- completa desde 2025 (~370 mil renglones) leer todo rebasaría los 8 s de la API.
+    and (f.anio, f.mes) >= (v_anio - 1, 1);
 
   create temporary table if not exists _u (anio int, mes int, idcliente text, subsegmento text, unidades numeric,
     venta numeric, utilidad numeric, mezcla text) on commit drop;

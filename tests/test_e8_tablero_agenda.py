@@ -70,8 +70,9 @@ def test_pilar_no_se_compara_contra_la_meta(tablero):
     cn, u, p = tablero
     t = _tablero(cn, u["direccion"], p)
     assert "meta_mes" not in t["pilar"]
-    assert all("meta" not in m for m in t["pilar"]["serie"])
     assert "meta_mes" in t["total"]
+    # C-02 (D-46): las metas del Pilar van por fuente, no como un total del Pilar.
+    assert all("meta" in f for f in t["pilar"]["fuentes"])
 
 
 def test_filtro_subsegmento_solo_afecta_al_pilar(tablero):
@@ -127,7 +128,8 @@ def test_roles_con_margen_y_desglose(tablero, rol):
 def test_tablero_edn_inicio_sin_margen(tablero):
     cn, u, _ = tablero
     t = rpc_json(cn, u["edn"], "select public.tablero_edn()")
-    assert t["zona"] == Z1 and t["cuota_mes"] == 3 and t["cuota_anio"] == 36
+    # C-02 (D-48): la cuota del mes es la meta de cuentas nuevas F2 de la zona.
+    assert t["zona"] == Z1 and t["meta_cuentas"] == 3 and t["cuota_anio"] == 36
     assert not llaves_recursivas(t) & LLAVES_SENSIBLES
 
 
@@ -204,7 +206,8 @@ def _filas_edn(cn, uid, usuario=None):
 
 
 @pytest.mark.parametrize("prioridad,tipo", [
-    (1, "confirmar_presentacion"), (2, "pasar_a_hr"), (3, "compromiso"), (4, "sin_seguimiento"),
+    (1, "confirmar_presentacion"), (2, "completar_expediente"),  # C-02 (D-54): sin "pasar a HR"
+    (3, "compromiso"), (4, "sin_seguimiento"),
 ])
 def test_agenda_edn_prioridades_1_a_4(agenda, prioridad, tipo):
     cn, u, k, _ = agenda

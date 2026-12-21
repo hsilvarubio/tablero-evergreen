@@ -12,24 +12,18 @@ export async function render(cont, ctx) {
   return tableroGeneral(cont, ctx);
 }
 
-// ------------------------------------------------------------------ EDN (celular)
-/** El mes de la última venta cargada va incompleto si los datos no llegan a su último día. */
-function esParcial(datosAl, m) {
-  if (!datosAl) return false;
-  const [a, mm, d] = datosAl.slice(0, 10).split('-').map(Number);
-  return a === m.anio && mm === m.mes && d < new Date(a, mm, 0).getDate();
-}
-
+// ------------------------------------------------------------------ EDN (celular, C02-E3)
 async function inicioEdn(cont, { perfil }) {
   const [t, ag] = await Promise.all([sb.rpc('tablero_edn'), sb.rpc('agenda_edn')]);
   if (t.error) throw t.error;
   if (ag.error) throw ag.error;
   const d = t.data;
   const hoy = new Date();
-  const faltan = Math.max(0, d.cuota_mes - d.ganadas_mes);
-  const habiles = diasHabilesRestantes(hoy);
   const nombre = perfil.nombre.split(' ')[0];
   const tareas = ag.data.filas || [];
+  const sc = ag.data.semana_campo;
+  const mes = mesLargo(d.mes);
+  const caja = el('div', { class: 'col', style: { gap: '8px' } });
 
   montar(cont,
     el('header', { class: 'movil-cab' },
@@ -41,34 +35,103 @@ async function inicioEdn(cont, { perfil }) {
     el('div', { class: 'movil-cuerpo' },
       ag.data.zona_sin_asignar ? el('div', { class: 'aviso ambar' }, el('b', {}, 'Tu zona aún no está asignada. '),
         'Por ahora ves solo lo que tú registraste.') : null,
+      sc ? avisoCampo(sc) : null,
       el('section', { class: 'tarjeta movil-t', 'aria-labelledby': 'avance-t' },
         el('div', { class: 'fila entre' },
-          el('h2', { id: 'avance-t' }, `Mi avance de ${mesLargo(hoy.getMonth() + 1)}`),
-          el('span', { class: 'peq' }, `año: ${num(d.ganadas_anio)} de ${d.cuota_anio}`)),
-        el('div', { class: 'fila entre', style: { fontSize: '13px' } }, el('span', {}, 'Cuentas nuevas (1ª compra)'),
-          el('b', {}, `${num(d.ganadas_mes)} de ${d.cuota_mes}`)),
-        barraProgreso(d.ganadas_mes, d.cuota_mes, true),
-        faltan > 0 ? el('div', { class: 'peq ambar', style: { fontWeight: 600 } },
-          `Te faltan ${faltan} en ${habiles} días hábiles` + (d.en_conexion?.length ? `: ${d.en_conexion[0]} ya está en Conexión CA.` : '.'))
-          : el('div', { class: 'peq verde', style: { fontWeight: 600 } }, 'Cumpliste la cuota del mes.')),
+          el('h2', { id: 'avance-t' }, `Mi avance de ${mes}`),
+          el('span', { class: 'peq' }, d.datos_al ? `ventas al ${fecha(d.datos_al)} · día hábil ${d.dia_habil} de ${d.dias_habiles}` : 'sin ventas cargadas')),
+        lineaMeta('Cuentas nuevas', d.cuentas_nuevas, d.meta_cuentas, d.cierre_cuentas, d),
+        lineaMeta('Piezas de mis cuentas nuevas', d.piezas_nuevas, d.meta_piezas, d.cierre_piezas, d),
+        el('div', { class: 'fila entre', style: { fontSize: '13px', paddingTop: '4px' } },
+          el('span', {}, `Avance del año ${d.anio}`), el('b', {}, `${num(d.cuentas_anio)} de ${d.cuota_anio} cuentas`)),
+        barraProgreso(d.cuentas_anio, d.cuota_anio, true)),
       el('div', { class: 'rejilla-3' },
         mini('1er contacto sem.', d.primeros_contactos_semana),
         mini('Interacciones sem.', d.interacciones_semana),
-        mini('Llantas ctas. nuevas', d.llantas_nuevas_mes)),
-      el('div', { class: 'fila entre', style: { paddingTop: '4px' } }, el('h2', {}, 'Hoy te toca'), el('span', { class: 'peq' }, 'por prioridad')),
-      tareas.length ? el('div', { class: 'col', style: { gap: '8px' } }, tareas.slice(0, 15).map((f, i) => tareaEdn(f, i + 1)))
-        : vacio('No tienes pendientes. Registra una interacción para empezar.')));
+        mini('Ganadas (1ª compra) mes', d.ganadas_mes)),
+      sc ? null : el('button', { type: 'button', class: 'btn btn-bloque', id: 'btn-campo', on: { click: () => formCampo(caja) } }, 'Semana de campo'),
+      caja,
+      el('div', { class: 'fila entre', style: { paddingTop: '4px' } }, el('h2', {}, 'Hoy te toca'),
+        el('span', { class: 'peq' }, sc ? `solo ${sc.plaza}` : 'por prioridad')),
+      tareas.length ? el('div', { class: 'col', style: { gap: '8px' }, id: 'hoy-te-toca' }, tareas.slice(0, 20).map((f, i) => tareaEdn(f, i + 1)))
+        : vacio(sc ? 'No hay pendientes en esta plaza.' : 'No tienes pendientes. Registra una interacción para empezar.')));
+}
+
+/** Avance contra meta con % y cierre estimado (D-48). Sin meta cargada lo dice. */
+function lineaMeta(et, v, meta, cierre, d) {
+  const tieneMeta = meta !== null && meta !== undefined;
+  const p = tieneMeta && meta > 0 ? Math.round((100 * v) / meta) : null;
+  return el('div', { class: 'col', style: { gap: '4px' } },
+    el('div', { class: 'fila entre', style: { fontSize: '13px' } }, el('span', {}, et),
+      el('b', {}, tieneMeta ? `${num(v)} de ${num(meta)}${p !== null ? ` · ${p}%` : ''}` : `${num(v)} · sin meta`)),
+    tieneMeta ? barraRitmo(v, meta, d.dias_habiles ? (d.dia_habil || 0) / d.dias_habiles : 0) : null,
+    el('div', { class: 'peq' }, cierre !== null && cierre !== undefined ? `Cierre estimado: ${num(cierre)}` : 'Cierre estimado: sin datos'));
+}
+
+function avisoCampo(sc) {
+  const msg = el('div', { 'aria-live': 'assertive' });
+  return el('div', { class: 'aviso', role: 'status', id: 'aviso-campo' },
+    el('b', {}, `Semana de campo en ${sc.plaza} `),
+    `hasta ${fecha(sc.hasta)} · ${num(sc.pospuestos)} pendientes de otras plazas pospuestos.`,
+    sc.otra_zona ? el('div', { class: 'peq' }, 'Plaza de otra zona: las cuentas siguen con su EDN; tú puedes registrar interacciones.') : null,
+    el('div', { style: { marginTop: '8px' } },
+      el('button', { type: 'button', class: 'btn', on: { click: async (e) => {
+        e.target.disabled = true;
+        const { error } = await sb.rpc('terminar_semana_campo');
+        if (error) { montar(msg, mensajeError(textoError(error))); e.target.disabled = false; return; }
+        location.reload();
+      } } }, 'Terminar')),
+    msg);
+}
+
+async function formCampo(caja) {
+  if (caja.childElementCount) { montar(caja); return; }
+  montar(caja, cargando());
+  const { data, error } = await sb.rpc('filtros_clientes');
+  if (error) { montar(caja, mensajeError(textoError(error))); return; }
+  const plazas = data?.plazas || [];
+  const hoyIso = isoLocal(new Date());
+  const plaza = el('input', { id: 'campo-plaza', list: 'campo-plazas', autocomplete: 'off', placeholder: 'Escribe la plaza…' });
+  const lista = el('datalist', { id: 'campo-plazas' }, plazas.map((x) => el('option', { value: x })));
+  const desde = el('input', { id: 'campo-desde', type: 'date', value: hoyIso, min: hoyIso });
+  const hasta = el('input', { id: 'campo-hasta', type: 'date', min: hoyIso });
+  const topeHasta = () => {
+    if (!desde.value) return;
+    const [a, m, d] = desde.value.split('-').map(Number);
+    hasta.min = desde.value;
+    hasta.max = isoLocal(new Date(a, m - 1, d + 6));  // máximo 7 días (D-51)
+  };
+  desde.addEventListener('change', topeHasta);
+  topeHasta();
+  const msg = el('div', { 'aria-live': 'assertive' });
+  const ir = el('button', { type: 'button', class: 'btn btn-primario btn-bloque', on: { click: async () => {
+    montar(msg);
+    if (!plazas.includes(plaza.value)) { montar(msg, mensajeError('Elige una plaza de la lista.')); return; }
+    if (!desde.value || !hasta.value) { montar(msg, mensajeError('Indica las fechas.')); return; }
+    ir.disabled = true;
+    const r = await sb.rpc('iniciar_semana_campo', { p_plaza: plaza.value, p_desde: desde.value, p_hasta: hasta.value });
+    if (r.error) { montar(msg, mensajeError(textoError(r.error))); ir.disabled = false; return; }
+    location.reload();
+  } } }, 'Iniciar semana de campo');
+  montar(caja, el('section', { class: 'tarjeta movil-t', 'aria-label': 'Semana de campo' },
+    el('label', { for: 'campo-plaza' }, 'Plaza', plaza), lista,
+    el('div', { class: 'rejilla-2' }, el('label', { for: 'campo-desde' }, 'Desde', desde), el('label', { for: 'campo-hasta' }, 'Hasta (máx. 7 días)', hasta)),
+    msg, ir));
+}
+
+/** El mes de la última venta cargada va incompleto si los datos no llegan a su último día. */
+function esParcial(datosAl, m) {
+  if (!datosAl) return false;
+  const [a, mm, d] = datosAl.slice(0, 10).split('-').map(Number);
+  return a === m.anio && mm === m.mes && d < new Date(a, mm, 0).getDate();
+}
+
+function isoLocal(f) {
+  return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
 }
 
 function mini(et, v) {
   return el('div', { class: 'mini' }, el('div', { class: 'kpi-et' }, et), el('div', { class: 'kpi-v' }, num(v)));
-}
-
-function diasHabilesRestantes(hoy) {
-  const fin = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
-  let n = 0;
-  for (let d = new Date(hoy); d <= fin; d.setDate(d.getDate() + 1)) if (d.getDay() !== 0 && d.getDay() !== 6) n++;
-  return n;
 }
 
 // ------------------------------------------------------------------ Dirección, Comercial, Puente, Admin, Negociación, CA

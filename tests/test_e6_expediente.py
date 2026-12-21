@@ -17,7 +17,8 @@ from utilerias_sql import (
 PRIMER_CONTACTO = {
     "tipo": "presencial", "resultado": "con_interlocutor_interesado",
     "contacto_nombre": "PRUEBA Ana Interlocutora", "contacto_puesto": "PRUEBA Compras",
-    "contacto_medio": "5500000001", "unidades": 30, "subsegmento": GRANDES, "pasar_a_hr": True,
+    "contacto_medio": "5500000001", "unidades": 30, "subsegmento": GRANDES,
+    "siguiente_paso": "Presentación con Héctor Real", "siguiente_fecha": "2099-01-01",  # D-54 (antes pasar_a_hr)
 }
 
 INTELIGENCIA = {"int_decide_nombre": "PRUEBA Luis Decide", "int_decide_puesto": "PRUEBA Director",
