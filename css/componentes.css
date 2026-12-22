@@ -181,7 +181,10 @@ h2.seccion { font-size: 20px; border-left: 4px solid var(--rojo, #C8102E); paddi
 .kpi-n.rojo { color: var(--rojo-osc); font-weight: 600; }
 .kpi-n.ambar { color: var(--chip-ambar); font-weight: 600; }
 .cabeza-fuente { flex-wrap: nowrap; align-items: flex-start; }
-.cabeza-fuente h2 { flex: 1; min-width: 0; }
+.cabeza-fuente h2 { flex: 1; min-width: 0; min-height: 2.6em; }  /* F3 ocupa dos líneas: las tres tarjetas a la misma altura */
+.linea-fuente { flex-wrap: nowrap; align-items: baseline; }
+.linea-fuente > .sub { flex-shrink: 0; }
+.linea-fuente > b { text-align: right; }
 .cabeza-fuente .pestanas { flex-shrink: 0; }
 .fuentes { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--e-4); }
 .pestanas { display: inline-flex; border: 1px solid var(--borde-fuerte); border-radius: var(--r-chico); overflow: hidden; }

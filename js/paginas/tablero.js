@@ -222,7 +222,7 @@ function comparaClientes(act, ly, ant, d) {
   const a = ly === null || ly === undefined ? `sin dato de ${ly0}` : `${signo(act - ly)} vs ${ly0}`;
   const b = ant === null || ant === undefined ? `sin dato de ${ant0}` : `${signo(act - ant)} vs ${ant0}`;
   // D-78: a mitad de mes se compara contra los mismos días hábiles de cada mes.
-  const dias = d.comparacion_dias ? ` (a ${d.comparacion_dias} ${d.comparacion_dias === 1 ? 'día hábil' : 'días hábiles'})` : '';
+  const dias = d.comparacion_dias ? ` (a\u00a0${d.comparacion_dias}\u00a0${d.comparacion_dias === 1 ? 'día\u00a0hábil' : 'días\u00a0hábiles'})` : '';
   return `${a} · ${b}${dias}`;
 }
 
@@ -319,7 +319,7 @@ function tarjetaFuente(x, d) {
   }
   pintarG();
   const meta = x.meta;
-  const linea = (et, v) => el('div', { class: 'fila entre' }, el('span', { class: 'sub' }, et), el('b', {}, v));
+  const linea = (et, v) => el('div', { class: 'fila entre linea-fuente' }, el('span', { class: 'sub' }, et), el('b', {}, v));
   return el('section', { class: 'tarjeta', 'aria-labelledby': `${id}-t` },
     el('div', { class: 'fila entre cabeza-fuente' }, el('h2', { id: `${id}-t` }, NOMBRE_FUENTE[x.fuente]),
       el('div', { role: 'tablist', class: 'pestanas', 'aria-label': `Vista de ${x.fuente}` }, tabs)),

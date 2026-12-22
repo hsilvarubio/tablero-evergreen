@@ -151,10 +151,10 @@ def test_clientes_con_venta_dice_dias_habiles_en_mes_abierto(tablero, adm):
     n, total = int(m.group(1)), int(m.group(2))
     if n >= total:
         pytest.skip("El mes del Tablero ya cerró")
-    kpi = pg.locator(".kpi", has_text="Clientes con venta").first.inner_text()
+    kpi = pg.locator(".kpi", has_text="Clientes con venta").first.inner_text().replace("\u00a0", " ")
     assert f"(a {n} días hábiles)" in kpi or (n == 1 and "(a 1 día hábil)" in kpi), kpi
     # Tarjetas F1 y F3 también (F2 muestra cuentas nuevas).
     for f in ("F1", "F3"):
-        t = pg.locator(f"section[aria-labelledby='fu-{f}-t']").inner_text()
+        t = pg.locator(f"section[aria-labelledby='fu-{f}-t']").inner_text().replace("\u00a0", " ")
         assert "Clientes con venta" in t and "días hábiles" in t, (f, t)
     assert not pg.errores, pg.errores
