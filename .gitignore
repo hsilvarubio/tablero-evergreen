@@ -17,3 +17,5 @@ __pycache__/
 *.pyc
 # Prompt local del Orquestador
 PROMPT-ARRANQUE.md
+
+privado/
