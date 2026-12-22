@@ -84,6 +84,7 @@ Fecha de arranque: 16 dic 2026. Primera presentación: viernes 18 dic 2026. Entr
 | D-77 | **El cargador se detiene con error** si más de un archivo coincide con un patrón (p. ej. `CRM*.xlsx`), y permite cargar un solo mes de ventas (`--mes AAAA-MM`). Los respaldos van en `C:\Datos\CRM-respaldo` | Incidente del 22 dic |
 | D-78 | "Clientes con venta" a mitad de mes se compara contra el mismo número de días hábiles del mes anterior y del mismo mes del año anterior (el mes completo solo cuando el mes ya cerró) | No exagerar la caída |
 | D-79 | Ningún texto de la página puede contener secuencias de doble codificación (caracteres U+00C3 "A con tilde" o U+00C2 "A con circunflejo" seguidos de otro carácter). Todos los archivos se guardan en UTF-8 sin BOM | Los EDN veían "qué" y "año" mal escritos |
+| D-80 | **Conciliación con un tercer valor** (complementa D-75): si al cargar un CRM nuevo un campo editado en el CRM beta trae un valor distinto al anterior y al editado, gana el archivo (el ERP es la fuente). El cambio se cierra con el estado **sustituido por CRM** y el resumen de la carga lo lista para revisarlo; el historial conserva lo editado | Orquestador, 22 dic 2026 (pregunta del arquitecto en C03-E8) |
 
 **D-62 a D-79** (22 dic 2026, revisión de C-02 en producción): donde contradigan a D-45, D-49, D-50 o a la regla de cuenta nueva de C-02 (T-12), mandan estas. D-73 sustituye el flujo "Solicitar corrección" de D-19: los cambios se editan en el CRM beta y TI los impacta en el ERP.
 
