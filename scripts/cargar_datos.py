@@ -19,6 +19,7 @@ import re
 import sys
 import unicodedata
 import uuid
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -648,6 +649,78 @@ def describir(df) -> None:
 
 
 # ------------------------------------------------------------------ main
+def _meses_de_ventas(rest) -> list[tuple[int, int]]:
+    """Meses (anio, mes) de la primera a la última venta cargada, por las mismas columnas que filtra
+    recalcular_zonas_mes (índice ventas_anio_mes_idx: dos consultas). Incluye los meses intermedios sin ventas."""
+    def extremo(orden):
+        filas = rest._r("GET", f"ventas?select=anio,mes&order=anio.{orden},mes.{orden}&limit=1").json()
+        return (int(filas[0]["anio"]), int(filas[0]["mes"])) if filas else None
+    desde, hasta = extremo("asc"), extremo("desc")
+    if not desde:
+        return []
+    meses, (y, m) = [], desde
+    while (y, m) <= hasta:
+        meses.append((y, m))
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return meses
+
+
+def recalculos(c, congelar: bool = True) -> None:
+    """Pasos finales de toda carga: un RPC por paso y uno por mes de ventas (0019).
+
+    En producción, recalcular_zonas() de una sola vez no terminó ni con 15 min con la serie completa
+    (C-02-produccion.md §2c). Orden: primero la zona de los clientes (las ventas la toman de ahí), luego las
+    ventas mes por mes, luego potencial, base, metas e incorporación.
+    """
+    import requests  # solo con base (en seco no se usa)
+
+    t_total = time.perf_counter()
+
+    def paso(texto, fn, args=None):
+        t0 = time.perf_counter()
+        print(f"{texto}…", end=" ", flush=True)
+        try:
+            r = c.rest.rpc(fn, args, espera=ESPERA_RECALCULO)
+        except (RuntimeError, requests.exceptions.Timeout) as e:
+            print()
+            sys.exit(f"El paso {fn} no terminó ({type(e).__name__}: {str(e)[:300]}).\n"
+                     "Los datos cargados se quedan. Revisa y vuelve a correr solo los pasos finales:\n"
+                     "  python scripts/cargar_datos.py --entorno <dev|prod> --carpeta <carpeta> --solo recalculos")
+        print(f"{time.perf_counter() - t0:.1f} s" + (f" · {r}" if r not in (None, "") else ""), flush=True)
+        return r
+
+    paso("Zonas de clientes, histórico, prospectos y cuentas", "recalcular_zonas_sin_ventas")
+    try:
+        meses = _meses_de_ventas(c.rest)
+    except (RuntimeError, requests.exceptions.RequestException) as e:
+        sys.exit(f"No se pudieron leer los meses de ventas ({type(e).__name__}: {str(e)[:300]}).\n"
+                 "Vuelve a correr: python scripts/cargar_datos.py --entorno <dev|prod> --carpeta <carpeta> --solo recalculos")
+    print(f"Zonas de ventas: {len(meses)} meses, un RPC por mes (el número = renglones que cambiaron de zona)")
+    t_z = time.perf_counter()
+    for y, m in meses:
+        paso(f"  {y}-{m:02d}", "recalcular_zonas_mes", {"p_anio": y, "p_mes": m})
+    print(f"  zonas de ventas: {time.perf_counter() - t_z:.1f} s en total", flush=True)
+    paso("Potencial y participación (clientes)", "recalcular_potencial")
+    # D-46: la base se congela una sola vez; la carga solo la crea si aún no existe. Recongelar = admin.
+    # T-14: las metas no se regeneran solas después; con base nueva, el admin corre generar_metas(true).
+    if not congelar:
+        print("  Carga parcial (--anio): la base no se congela. Termina los demás años y luego corre la carga sin"
+              " --anio, que la congela si aún no existe. No la congeles a mano entre corridas.")
+    elif c.rest.contar("ventas") > 0:
+        if c.rest.contar("cuentas_base") == 0:
+            paso("Congelando cuentas base (primera vez)", "congelar_base")
+        else:
+            print("Cuentas base: ya existen, no se tocan (recongelar = admin, D-46)")
+        # Por separado de la base: si una corrida congeló y se cortó en las metas, la siguiente las genera.
+        # generar_metas(false) no sobrescribe (on conflict do nothing); reemplazarlas es del admin (T-14).
+        if c.rest.contar("metas_fuente") == 0:
+            paso("Generando metas (meses)", "generar_metas", {"p_reemplazar": False})
+        else:
+            print("Metas: ya existen, no se tocan (regenerarlas = admin: select public.generar_metas(true), T-14)")
+    paso("Actualizando incorporación (expedientes revisados)", "actualizar_incorporacion")
+    print(f"Pasos finales: {time.perf_counter() - t_total:.1f} s en total", flush=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--entorno", choices=["dev", "prod"], help="obligatorio salvo con --en-seco")
@@ -657,7 +730,8 @@ def main() -> None:
     ap.add_argument("--perfil", action="store_true")
     ap.add_argument("--anio", type=int, help="solo los archivos de ventas de ese año (VENTAS_AAAA_MM.xlsx o VENTAS_MMM_AAAA.csv); carga parcial: no congela la base")
     ap.add_argument("--solo", help="tablas a cargar separadas por coma (sucursales,zonas,regiones,productos,clientes,"
-                                   "contactos,ventas,hist,prospectos,credito)")
+                                   "contactos,ventas,hist,prospectos,credito), o 'recalculos': no carga nada y solo corre"
+                                   " los pasos finales (zonas mes por mes, potencial, base, metas, incorporación)")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     carpeta = Path(a.carpeta)
@@ -682,6 +756,13 @@ def main() -> None:
             confirmar_produccion("CARGAR PRODUCCION")
         c = Carga(Rest(url, llave), a.entorno)
     solo = set((a.solo or "sucursales,zonas,regiones,productos,clientes,contactos,ventas,hist,prospectos,credito").split(","))
+    if "recalculos" in solo:
+        if len(solo) > 1:
+            sys.exit("--solo recalculos va solo, sin otras tablas")
+        if a.en_seco:
+            sys.exit("--solo recalculos necesita --entorno dev|prod (no hay nada que leer en seco)")
+        recalculos(c, congelar=not a.anio)
+        return
 
     evergreen = uno(carpeta, "Evergreen_Base_Clientes_TyCMORS*.xlsx")
     crm, cont, cat = uno(carpeta, "CRM*.xlsx"), uno(carpeta, "CONTACTOS*.xlsx"), uno(carpeta, "CAT_Grupos*.xlsx")
@@ -717,31 +798,7 @@ def main() -> None:
         print("Cargando Crédito Express…"); c.credito_express(credito)
 
     if not a.en_seco:
-        import requests  # solo con base (en seco no se usa)
-
-        try:
-            print("Recalculando zonas…"); c.rest.rpc("recalcular_zonas", espera=ESPERA_RECALCULO)
-            print("Recalculando potencial y participación…"); c.rest.rpc("recalcular_potencial", espera=ESPERA_RECALCULO)
-        except (RuntimeError, requests.exceptions.Timeout) as e:
-            # Los datos ya quedaron cargados: lo que falta se puede correr en el SQL Editor (C-02-produccion.md §2b).
-            sys.exit(f"Los datos se cargaron, pero el recálculo no terminó ({type(e).__name__}: {str(e)[:200]}).\n"
-                     "Corre los pasos de docs/reportes/C-02-produccion.md §2b en el SQL Editor, en orden.")
-        # D-46: la base se congela una sola vez; la carga solo la crea si aún no existe. Recongelar = admin.
-        # Primera carga: congela la base provisional y genera metas (T-14: no se regeneran solas después;
-        # cuando llegue la venta de dic 2025–ago 2026, el admin corre congelar_base() y generar_metas(true)).
-        if a.anio:
-            print("  Carga parcial (--anio): la base no se congela. Termina los demás años y luego corre la carga sin"
-                  " --anio, que la congela si aún no existe. No la congeles a mano entre corridas.")
-        elif c.rest.contar("cuentas_base") == 0 and c.rest.contar("ventas") > 0:
-            try:
-                print("Congelando cuentas base (primera vez)…"); r = c.rest.rpc("congelar_base", espera=ESPERA_RECALCULO)
-                print(f"  base: {r}")
-                print(f"  metas generadas para {c.rest.rpc('generar_metas', {'p_reemplazar': False}, espera=ESPERA_RECALCULO)} meses")
-            except (RuntimeError, requests.exceptions.Timeout) as e:
-                print(f"  AVISO: no se congeló la base ni se generaron metas: {str(e)[:200]}"
-                      " · córrelo en el SQL Editor (docs/reportes/C-02-produccion.md §2b, pasos 3 y 4)")
-        print("Actualizando incorporación…"); n = c.rest.rpc("actualizar_incorporacion", espera=ESPERA_RECALCULO)
-        print(f"  expedientes revisados: {n}")
+        recalculos(c, congelar=not a.anio)
 
     print("\n== Renglones " + ("leídos (en seco) ==" if a.en_seco else "cargados =="))
     for tabla, archivo, n in c.resumen:

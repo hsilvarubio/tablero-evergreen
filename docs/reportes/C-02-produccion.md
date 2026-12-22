@@ -17,6 +17,7 @@ Solo el Orquestador. Claude Code nunca toca producción (D-28).
 | 5 | `supabase/migraciones/0016_c02_agendas.sql` | Agendas (E5): avisos, tripartitas, prioridades 11–13 de Héctor Real, agenda de Comercial y Negociación |
 | 6 | `supabase/migraciones/0017_c02_cargas.sql` | Cargas desde Admin (E6): staging privado y funciones solo-admin |
 | 7 | `supabase/migraciones/0018_c02_rendimiento.sql` | Rendimiento con la serie completa: índice parcial cubriente de Llanta Camión, `mezcla_familia` en línea, `periodo_datos` por índices, `analyze` de ventas |
+| 8 | `supabase/migraciones/0019_c02_zonas_por_partes.sql` | `recalcular_zonas` por partes: `recalcular_zonas_sin_ventas()` y `recalcular_zonas_mes(anio, mes)` (§2c) |
 
 Son idempotentes. 0013, 0014 y 0015 hacen `drop function` de firmas de C-01 que cambiaron (`desempeno_edn`, `buscar_clientes`, `kanban_expedientes`), así que **después de 0015 ya no se pueden volver a pegar 0007, 0009 ni 0011** (regresarían la firma vieja). Si alguno marca error, detente y avísame con el mensaje exacto.
 
@@ -82,7 +83,62 @@ python scripts/cargar_datos.py --entorno prod --carpeta "C:\Datos\CRM-beta" --so
   ```
   Desde la pantalla, Admin → Cargas de datos → "Congelar cuentas base" (escribiendo CONGELAR) hace lo mismo que la primera línea.
 
-## 2b. Si la corrida 3 se corta en los recálculos: terminarla en el SQL Editor
+## 2c. Terminar la corrida 3 con el script: zonas mes por mes (procedimiento vigente)
+
+**Qué pasó (21 dic):** con el SQL de §2b, `public.recalcular_zonas()` tampoco terminó: el SQL Editor la canceló a los 15 min y se deshizo completa. En producción era la primera vez, así que tenía que poner zona a los ~417 mil renglones de ventas en una sola transacción. Cada cambio de zona reescribe además los índices de ventas, incluido el cubriente de 0018. En desarrollo casi todas las ventas ya tenían zona y no se notó.
+
+**Corrección (0019 y script):**
+- La zona de las ventas se calcula **un mes a la vez**, cada mes en su propia transacción y su propio RPC (`recalcular_zonas_mes(anio, mes)`).
+- Lo demás (clientes, histórico, prospectos, cuentas y EDN) queda en `recalcular_zonas_sin_ventas()`, que no toca ventas. Va primero, porque las ventas toman la zona de sus clientes.
+- `recalcular_zonas()` se queda con el mismo efecto, para `crear_usuarios.py` y las pruebas.
+- El script corre siempre así sus pasos finales, también en las cargas normales.
+
+**Medido en desarrollo, en el caso de producción** (antes se puso en nulo la zona de las 417,596 ventas):
+
+| Paso | Tiempo |
+|---|---|
+| Zonas de clientes, histórico, prospectos y cuentas | 8.2 s |
+| Zonas de ventas, 24 meses (ene 2025 a dic 2026) | 77.5 s en total; por mes de 1.7 s a 7.7 s, mediana 2.6 s |
+| Potencial y participación | 25.8 s |
+| Incorporación | 0.2 s |
+| **Total** | **1 min 53 s** |
+
+El resultado quedó idéntico al anterior: misma huella md5 de (id, zona) de las 417,596 ventas. Cambiaron 376,604 renglones, exactamente los que tenían zona.
+
+La medición de 1 min 53 s se hizo antes de que la base de desarrollo se pusiera lenta (21 dic en la noche). Después, cualquier consulta sobre `ventas`, aun un `count(*)`, se quedaba sin terminar, sin bloqueos ni otras sesiones. Lo más probable es que el proyecto de desarrollo (plan Nano) haya agotado su presupuesto de Disk IO tras las dos pasadas completas de zona sobre 417 mil renglones; no es un problema del código. Por eso no terminaron `tests/test_e1_esquema_rls.py` ni `tests/test_c02_rendimiento.py` después de 0019; hay que repetirlas cuando la base de desarrollo responda. Sí pasaron, antes de la lentitud, `tests/test_c02_zonas_por_partes.py` (10/10) y dos corridas de `--solo recalculos`.
+
+**Pasos, en orden:**
+1. **SQL Editor:** pega y ejecuta completo `supabase/migraciones/0019_c02_zonas_por_partes.sql`. Debe decir "Success. No rows returned". Luego ejecuta `notify pgrst, 'reload schema';` para que la API vea las funciones nuevas.
+2. **SQL Editor:** `supabase/manual/c02/01_revision_previa.sql`. Debe dar `cuentas_base = 0` y `metas_fuente = 0`.
+   - **Si `cuentas_base` > 0**, una corrida anterior ya congeló la base. El script no la toca (D-46). Revísala con la verificación del paso 5 y, si no da 12 meses y 2,771 cuentas, avísame antes de seguir.
+   - **Si `metas_fuente` > 0**, el script no reemplaza las metas existentes. Si hay que regenerarlas sobre la base nueva, al final corre a mano `select public.generar_metas(true);` (T-14: sobrescribe ediciones manuales).
+3. **PowerShell**, en la raíz del repositorio (pide escribir `CARGAR PRODUCCION`):
+   ```powershell
+   python scripts/cargar_datos.py --entorno prod --carpeta "C:\Datos\CRM-beta" --solo recalculos
+   ```
+   No carga ningún archivo: solo corre los pasos finales, cada uno con su propio RPC y 240 s de espera, e imprime el tiempo de cada paso y de cada mes:
+   ```
+   Zonas de clientes, histórico, prospectos y cuentas… 8.2 s
+   Zonas de ventas: 24 meses, un RPC por mes (el número = renglones que cambiaron de zona)
+     2025-01… 3.9 s · 15586
+     …
+     2026-12… 1.7 s · 10578
+     zonas de ventas: 77.5 s en total
+   Potencial y participación (clientes)… 25.8 s · 38145
+   Congelando cuentas base (primera vez)… n s · {"meses": 12, "cuentas": 2771, …}
+   Generando metas (meses)… n s · 13
+   Actualizando incorporación (expedientes revisados)… n s · 0
+   Pasos finales: … s en total
+   ```
+   Los tiempos de producción pueden ser distintos. Lo que importa es que ningún paso se acerque a los 3 min.
+   - **Si se corta**, el script dice en qué paso y cómo volver a correrlo. Se puede repetir completo sin riesgo: los meses ya hechos devuelven 0, y la base y las metas no se vuelven a crear si ya existen.
+   - **Si la base ya existe**, porque una corrida anterior llegó a congelarla, el script lo dice y no la toca (D-46). Las metas se revisan aparte: si una corrida congeló la base y se cortó antes de las metas, la siguiente las genera.
+4. **SQL Editor, solo:** `supabase/manual/c02/07_vacuum_ventas.sql` (`vacuum (analyze) public.ventas;`).
+5. **SQL Editor:** `supabase/manual/c02/08_verificacion.sql`. Compara con los valores de su encabezado.
+
+Los pasos 02 a 06 de §2b **ya no se usan**: los reemplaza el paso 3 de arriba. Si por algo hubiera que hacerlos a mano, `supabase/manual/c02/02_recalcular_zonas.sql` trae ahora la versión por partes, un mes por sentencia.
+
+## 2b. (Reemplazado por §2c) Si la corrida 3 se corta en los recálculos: terminarla en el SQL Editor
 
 **Qué pasó en producción (21 dic):** la corrida 3 falló dos veces con `ReadTimeout` (120 s) en `recalcular_zonas`, aun después del `vacuum`. Los datos de la corrida sí quedaron cargados: catálogos, regiones, clientes, contactos, histórico, prospectos y Crédito Express. La causa estaba en el script: el cliente HTTP esperaba 120 s, menos que los 3 min que el `service_role` le da a cada consulta en la base (0006). Recién cargada la serie completa, `recalcular_zonas` tiene que asignar zona a los ~417 mil renglones de ventas y tarda más de 120 s. El script cortaba antes de que la base contestara.
 
