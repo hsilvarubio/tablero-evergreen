@@ -134,7 +134,7 @@ export async function renderFicha(cont, { perfil, params }) {
               el('span', { class: 'kpi-n' }, c12.ultima ? `última: ${fecha(c12.ultima, true)}` : 'sin compras')),
             margen && 'margen_pct' in c12 ? el('div', { class: 'kpi' }, el('span', { class: 'kpi-et' }, 'Margen bruto'), el('span', { class: 'kpi-v' }, pct(c12.margen_pct)), el('span', { class: 'kpi-n' }, 'costo de facturación')) : null,
             margen && 'saldo_total' in d ? el('div', { class: 'kpi' }, el('span', { class: 'kpi-et' }, 'Saldo total'), el('span', { class: 'kpi-v' }, dinero(d.saldo_total)),
-              el('span', { class: ['kpi-n', d.saldo_vencido > 0 && 'rojo'] }, `vencido ${dinero(d.saldo_vencido)}`)) : null)
+              el('span', { class: ['kpi-n', d.con_saldo_vencido && 'rojo'] }, `vencido ${dinero(d.saldo_vencido)}`)) : null)
             : vacio('Sin datos de compra')) : null,
         el('section', { class: 'tarjeta' },
           el('h2', {}, 'Potencial'),

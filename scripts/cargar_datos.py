@@ -195,6 +195,12 @@ def leer_ventas(ruta: Path) -> tuple[list[dict], int]:
     return filas, descartadas
 
 
+# D-70: sucursales que REGIONES*.xlsx todavía no trae. Se agregan si el archivo no las tiene (el archivo manda si las trae).
+REGIONES_COMPLEMENTO = (
+    {"sucursal": "LOPEZ MATEOS", "region": "LLYASA", "zona": "ZONA BAJIO", "plaza": "PLAZA CELAYA"},
+)
+
+
 def leer_regiones(ruta: Path) -> list[dict]:
     df = _df_archivo(ruta)
     filas, vistos = [], set()
@@ -205,6 +211,7 @@ def leer_regiones(ruta: Path) -> list[dict]:
         vistos.add(suc)
         filas.append({"sucursal": suc, "region": (texto(f.get("region")) or "").upper(), "zona": texto(f.get("zona")),
                       "plaza": texto(f.get("plaza")) or suc})
+    filas += [dict(x) for x in REGIONES_COMPLEMENTO if x["sucursal"] not in vistos]
     return filas
 
 

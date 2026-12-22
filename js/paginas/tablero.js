@@ -221,7 +221,9 @@ function comparaClientes(act, ly, ant, d) {
   const ant0 = `${mesCorto(d.ant_mes)} ${d.ant_anio}`;
   const a = ly === null || ly === undefined ? `sin dato de ${ly0}` : `${signo(act - ly)} vs ${ly0}`;
   const b = ant === null || ant === undefined ? `sin dato de ${ant0}` : `${signo(act - ant)} vs ${ant0}`;
-  return `${a} · ${b}`;
+  // D-78: a mitad de mes se compara contra los mismos días hábiles de cada mes.
+  const dias = d.comparacion_dias ? ` (a ${d.comparacion_dias} ${d.comparacion_dias === 1 ? 'día hábil' : 'días hábiles'})` : '';
+  return `${a} · ${b}${dias}`;
 }
 
 function kpiMargen(k, d) {
@@ -250,7 +252,8 @@ function nivelTotal(d) {
   const meta = t.meta_aplica ? t.meta_mes : null;
   const ritmo = d.dias_habiles ? d.dia_habil / d.dias_habiles : 0;
   const lpc = k.clientes ? k.llantas / k.clientes : null;
-  const lpcAnt = a.clientes ? a.llantas / a.clientes : null;
+  const cliAnt = a.clientes_mes ?? a.clientes;  // llantas por cliente: mes anterior completo
+  const lpcAnt = cliAnt ? a.llantas / cliAnt : null;
   return el('section', { class: 'col', style: { gap: '16px' }, 'aria-labelledby': 'tot-t' },
     el('div', {}, el('h2', { id: 'tot-t', class: 'seccion' }, 'Llanta Camión total'),
       el('div', { class: 'sub' }, 'Todos los segmentos (TYCMORS, cuentas nacionales, mayoreo…) contra la meta del mes.')),
@@ -318,7 +321,7 @@ function tarjetaFuente(x, d) {
   const meta = x.meta;
   const linea = (et, v) => el('div', { class: 'fila entre' }, el('span', { class: 'sub' }, et), el('b', {}, v));
   return el('section', { class: 'tarjeta', 'aria-labelledby': `${id}-t` },
-    el('div', { class: 'fila entre' }, el('h2', { id: `${id}-t` }, NOMBRE_FUENTE[x.fuente]),
+    el('div', { class: 'fila entre cabeza-fuente' }, el('h2', { id: `${id}-t` }, NOMBRE_FUENTE[x.fuente]),
       el('div', { role: 'tablist', class: 'pestanas', 'aria-label': `Vista de ${x.fuente}` }, tabs)),
     panel,
     el('div', { class: 'col', style: { gap: '4px', fontSize: '13px' } },
@@ -363,7 +366,8 @@ function graficaMes(x, d) {
     meta ? svg('line', { x1: xp(0), y1: y(0), x2: xp(nH), y2: y(meta), stroke: '#C8102E', 'stroke-width': 2, 'stroke-dasharray': '6 4' }) : null,
     real.length ? svg('polyline', { fill: 'none', stroke: '#1F5FAF', 'stroke-width': 2.5, points: [`${xp(0)},${y(0)}`, ...real].join(' ') }) : null,
     svg('g', { 'font-family': 'Inter', 'font-size': 10, fill: '#5B6676', 'text-anchor': 'middle' },
-      [1, Math.round(nH / 2), nH].map((i) => svg('text', { x: xp(i), y: G.y0 + 16 }, `día ${i}`))));
+      // El último día se alinea a la derecha para que "día 25" no se corte en el borde.
+      [1, Math.round(nH / 2), nH].map((i, k) => svg('text', { x: xp(i), y: G.y0 + 16, 'text-anchor': k === 2 ? 'end' : null }, `día ${i}`))));
 }
 
 /** Año: piezas por mes contra la meta de cada mes. */

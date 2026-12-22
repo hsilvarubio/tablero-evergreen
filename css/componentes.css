@@ -180,6 +180,9 @@ h2.seccion { font-size: 20px; border-left: 4px solid var(--rojo, #C8102E); paddi
 .kpi-n.verde { color: var(--chip-verde); font-weight: 600; }
 .kpi-n.rojo { color: var(--rojo-osc); font-weight: 600; }
 .kpi-n.ambar { color: var(--chip-ambar); font-weight: 600; }
+.cabeza-fuente { flex-wrap: nowrap; align-items: flex-start; }
+.cabeza-fuente h2 { flex: 1; min-width: 0; }
+.cabeza-fuente .pestanas { flex-shrink: 0; }
 .fuentes { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--e-4); }
 .pestanas { display: inline-flex; border: 1px solid var(--borde-fuerte); border-radius: var(--r-chico); overflow: hidden; }
 .pestana { font: 600 12px var(--f-texto); padding: 6px 14px; min-height: 44px; background: #fff; color: var(--texto); border: 0; cursor: pointer; }
