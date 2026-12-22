@@ -45,6 +45,9 @@ def usuarios(adm):
     _rest(adm, "POST", "sucursales?on_conflict=sucursal", headers=h,
           json=[{"sucursal": "PRUEBA_SUC1", "ciudad": "PRUEBA Ciudad 1", "en_proyecto": True, "zona": "PRUEBA_Z1"},
                 {"sucursal": "PRUEBA_SUC2", "ciudad": "PRUEBA Ciudad 2", "en_proyecto": True, "zona": "PRUEBA_Z2"}])
+    _rest(adm, "POST", "regiones?on_conflict=sucursal", headers=h,
+          json=[{"sucursal": "PRUEBA_SUC1", "region": "LLYASA", "zona": "PRUEBA ZONA", "plaza": "PRUEBA PLAZA 1"},
+                {"sucursal": "PRUEBA_SUC2", "region": "LLYASA", "zona": "PRUEBA ZONA", "plaza": "PRUEBA PLAZA 2"}])
     _rest(adm, "POST", "clientes", headers={"Prefer": "return=minimal"}, json=[
         {"id_crm": "PRUEBA_1001", "cuenta": "PRUEBA_C1001", "cliente": "PRUEBA_Transportes Uno", "segmento": "TYCMORS",
          "subsegmento": "GRANDES TRANSPORTISTAS", "sucursal": "PRUEBA_SUC1", "camiones": 85,

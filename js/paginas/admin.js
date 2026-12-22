@@ -2,6 +2,7 @@
 // El alta de usuarios en esta beta es solo por scripts/crear_usuarios.py (CLAUDE.md).
 import { sb } from '../supabase.js';
 import { el, montar, chip, num, fecha, mensajeError, textoError, vacio, tabla, ROL_TEXTO } from '../ui.js';
+import { seccionCargas } from './cargas.js';
 
 const CAMPO_TXT = {
   subsegmento: 'subsegmento', segmento: 'segmento', sucursal: 'sucursal', parque_vehicular: 'parque vehicular', camiones: 'camiones',
@@ -38,8 +39,9 @@ export async function render(cont) {
           el('td', {}, !u.activo ? chip('Inactivo', 'rojo') : u.debe_cambiar_password ? chip('Debe cambiar contraseña', 'ambar') : chip('Activo', 'verde')))),
         { minAncho: 720 }))),
       el('div', { class: 'lateral' },
-        el('section', { class: 'tarjeta' }, el('h2', {}, 'Cargas de datos'),
-          el('div', { class: 'peq' }, 'Se cargan con scripts/cargar_datos.py. Cada carga reemplaza la anterior y queda registrada.'),
+        el('section', { class: 'tarjeta', id: 'cargas' }, el('h2', {}, 'Cargas de datos'),
+          seccionCargas(() => render(cont)),
+          el('h3', {}, 'Últimas cargas'),
           ultima.size ? [...ultima.values()].map((c) => el('div', { class: 'renglon' },
             el('span', {}, el('b', {}, c.tabla), el('br'), el('span', { class: 'sub' }, `${fecha(c.fecha)} · ${num(c.renglones)} renglones`))))
             : vacio('Sin cargas registradas')),

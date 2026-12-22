@@ -23,7 +23,12 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--entorno", required=True, choices=["dev", "prod"])
     ap.add_argument("--todas", action="store_true", help="reaplica todas aunque ya estén registradas")
+    ap.add_argument("--desde", help="reaplica desde este número (p. ej. 0012) aunque ya estén registradas")
     a = ap.parse_args()
+    if a.desde:
+        if not a.desde.isdigit():
+            sys.exit("--desde debe ser el número de la migración, p. ej. 0012")
+        a.desde = a.desde.zfill(4)
     if a.entorno == "prod":
         print("Producción la aplica el Orquestador en el SQL Editor")
         return
@@ -45,7 +50,8 @@ def main() -> None:
         cn.execute("revoke all on public._migraciones from anon, authenticated")
         hechas = {r[0] for r in cn.execute("select archivo from public._migraciones")}
         for f in archivos:
-            if f.name in hechas and not a.todas:
+            forzar = a.todas or (a.desde and f.name[:4] >= a.desde)
+            if f.name in hechas and not forzar:
                 continue
             sql = f.read_text(encoding="utf-8")
             try:

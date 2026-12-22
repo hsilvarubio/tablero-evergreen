@@ -13,7 +13,7 @@ import pytest
 import requests
 
 RAIZ = Path(__file__).resolve().parents[2]
-SENSIBLES = {"utilidad_bruta", "saldo_vencido", "saldo_total", "saldo_vigente", "margen_pct"}
+SENSIBLES = {"utilidad_bruta", "saldo_vencido", "saldo_total", "saldo_vigente", "margen_pct", "margen_objetivo"}
 
 
 def _llave_publica() -> str:

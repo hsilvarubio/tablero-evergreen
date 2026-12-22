@@ -6,14 +6,13 @@ import {
   subsegCorto, tabla, diasDesde, ROLES_MARGEN,
 } from '../ui.js';
 
-const ETAPA_N = { por_tomar: 0, presentacion: 1, inteligencia: 2, propuesta: 3, conexion_ca: 4, incorporado: 5 };
-const ETAPA_TXT = { por_tomar: 'Por tomar', presentacion: '1. Presentación', inteligencia: '2. Inteligencia', propuesta: '3. Propuesta', conexion_ca: '4. Conexión CA', incorporado: '5. Incorporado' };
-const CREDITO_TXT = { no_aplica_contado: 'No aplica (contado)', documentos_solicitados: 'Documentos solicitados', documentos_completos: 'Documentos completos', en_revision: 'En revisión', autorizado: 'Autorizado', rechazado: 'Rechazado' };
+import { ETAPA_TXT } from './incorporacion.js';  // D-56: lenguaje de Comercial
+const CREDITO_TXT = { no_aplica_contado: 'No aplica (contado)', documentos_solicitados: 'Documentos solicitados', documentos_completos: 'Documentos completos', documentacion_entregada_cartera: 'Documentación entregada a Cartera', en_revision: 'En revisión', autorizado: 'Autorizado', rechazado: 'Rechazado' };
 const TIPO_TXT = { presencial: 'Presencial', whatsapp: 'WhatsApp', llamada: 'Llamada', reunion_linea: 'Reunión en línea' };
 
 /** Chip de situación (E4 §2). */
 export function situacion(f) {
-  if (f.expediente_id && f.estado === 'activo') return chip(`En incorporación · ${f.etapa === 'por_tomar' ? 'por tomar' : `etapa ${ETAPA_N[f.etapa]}`}`, 'azul');
+  if (f.expediente_id && f.estado === 'activo') return chip(`En incorporación · ${ETAPA_TXT[f.etapa]}`, 'azul');
   if (f.neg_llantas) return chip(`En negociación · ${num(f.neg_llantas)} llantas`, 'azul');
   if (f.tipo === 'prospecto') return f.n_interacciones ? chip('Prospecto · en seguimiento', 'ambar') : chip('Prospecto · sin interacción', 'gris');
   if (f.caida_pct !== null && f.caida_pct !== undefined && f.caida_pct < 60) return chip(`Caída: ${f.caida_pct}% vs año anterior`, 'rojo');
@@ -25,7 +24,7 @@ export function situacion(f) {
   return chip('Sin compra registrada', 'gris');
 }
 
-const estadoLista = { texto: '', plaza: '', subsegmento: '', zona: '', tipo: 'todos', pagina: 0 };
+const estadoLista = { texto: '', plaza: '', subsegmento: '', zona: '', tipo: 'todos', pagina: 0, caida: false };
 
 export async function renderLista(cont, { perfil }) {
   const { data: fil, error } = await sb.rpc('filtros_clientes');
@@ -42,7 +41,11 @@ export async function renderLista(cont, { perfil }) {
     esEdn ? null : selector({ 'aria-label': 'EDN', class: 'auto', on: { change: cambiar('zona') } },
       [{ valor: '', texto: 'EDN: todos' }, ...(fil.zonas || []).map((z) => ({ valor: z.zona, texto: `${z.edn || 'sin EDN'} · ${z.zona}` }))], f.zona),
     selector({ 'aria-label': 'Tipo', class: 'auto', on: { change: cambiar('tipo') } },
-      [{ valor: 'todos', texto: 'Tipo: clientes y prospectos' }, { valor: 'clientes', texto: 'Solo clientes' }, { valor: 'prospectos', texto: 'Solo prospectos' }], f.tipo));
+      [{ valor: 'todos', texto: 'Tipo: clientes y prospectos' }, { valor: 'clientes', texto: 'Solo clientes' }, { valor: 'prospectos', texto: 'Solo prospectos' }], f.tipo),
+    // D-58: caída estadística (últimos 3 meses < 60% del mismo periodo del año anterior).
+    el('button', { type: 'button', class: 'btn btn-chico', id: 'filtro-caida', 'aria-pressed': String(f.caida),
+      title: 'Compra de los últimos 3 meses menor al 60% del mismo periodo del año anterior',
+      on: { click: (e) => { f.caida = !f.caida; f.pagina = 0; e.currentTarget.setAttribute('aria-pressed', String(f.caida)); pintar(); } } }, 'Caída'));
   buscar.addEventListener('input', debounce(() => { f.texto = buscar.value; f.pagina = 0; pintar(); }, 400));
 
   montar(cont,
@@ -56,7 +59,7 @@ export async function renderLista(cont, { perfil }) {
     montar(resultados, cargando());
     const { data, error: e } = await sb.rpc('buscar_clientes', {
       p_texto: f.texto || null, p_plaza: f.plaza || null, p_subsegmento: f.subsegmento || null,
-      p_zona: f.zona || null, p_tipo: f.tipo, p_pagina: f.pagina,
+      p_zona: f.zona || null, p_tipo: f.tipo, p_pagina: f.pagina, p_caida: f.caida,
     });
     if (e) { montar(resultados, mensajeError(textoError(e))); return; }
     if (data.zona_sin_asignar) { montar(resultados, el('div', { class: 'aviso ambar' }, el('b', {}, 'Tu zona aún no está asignada. '), 'Cuando el administrador la asigne verás aquí los clientes de tu zona. Para registrar una interacción usa el buscador de Interacción.')); return; }
@@ -68,13 +71,17 @@ export async function renderLista(cont, { perfil }) {
         el('th', { scope: 'row' }, el('a', { href: destino }, x.nombre)),
         el('td', {}, subsegCorto(x.subsegmento)), el('td', {}, x.plaza || '—'), el('td', {}, x.edn || '—'),
         el('td', { class: 'der' }, num(x.unidades)),
-        el('td', {}, el('div', { class: 'fila', style: { gap: '4px' } }, situacion(x), x.con_saldo_vencido ? chip('Con saldo vencido', 'rojo') : null)));
+        el('td', { class: 'der' }, x.potencial !== null && x.potencial !== undefined ? num(x.potencial) : 'sin datos'),
+        el('td', { class: 'der' }, x.participacion !== null && x.participacion !== undefined ? `${num(Math.round(100 * x.participacion))}%` : '—'),
+        el('td', {}, el('div', { class: 'fila', style: { gap: '4px' } }, situacion(x), x.credito_express ? chip('Crédito Express', 'ambar') : null,
+          x.con_saldo_vencido ? chip('Con saldo vencido', 'rojo') : null)));
     });
     montar(resultados,
       el('div', { class: 'tabla-caja' }, tabla([
-        { titulo: 'No. CRM', ancho: '10%' }, { titulo: 'Cliente', ancho: '28%' }, { titulo: 'Subsegmento', ancho: '12%' },
-        { titulo: 'Plaza', ancho: '11%' }, { titulo: 'EDN', ancho: '12%' }, { titulo: 'Unid.', der: true, ancho: '7%' }, { titulo: 'Situación', ancho: '20%' }],
-      filas, { minAncho: 760 })),
+        { titulo: 'No. CRM', ancho: '8%' }, { titulo: 'Cliente', ancho: '24%' }, { titulo: 'Subsegmento', ancho: '10%' },
+        { titulo: 'Plaza', ancho: '11%' }, { titulo: 'EDN', ancho: '10%' }, { titulo: 'Unid.', der: true, ancho: '6%' },
+        { titulo: 'Potencial llantas/mes', der: true, ancho: '8%' }, { titulo: 'Participación %', der: true, ancho: '7%' }, { titulo: 'Situación', ancho: '16%' }],
+      filas, { minAncho: 900 })),
       el('div', { class: 'paginador' },
         el('span', {}, `Página ${f.pagina + 1}`),
         el('button', { class: 'btn btn-chico', type: 'button', disabled: f.pagina === 0, on: { click: () => { f.pagina--; pintar(); } } }, 'Anterior'),
@@ -85,7 +92,7 @@ export async function renderLista(cont, { perfil }) {
 
 export async function renderFicha(cont, { perfil, params }) {
   const esProspecto = params.id.startsWith('p-');
-  const { data: d, error } = await sb.rpc('ficha_cliente', esProspecto
+  const { data: d, error } = await sb.rpc('ficha_cliente_v2', esProspecto
     ? { p_id_crm: null, p_prospecto: params.id.slice(2) } : { p_id_crm: params.id, p_prospecto: null });
   if (error) throw error;
   if (!d) { montar(cont, el('a', { href: '#/clientes' }, '← Clientes'), vacio('No encontramos este cliente.')); return; }
@@ -117,7 +124,7 @@ export async function renderFicha(cont, { perfil, params }) {
             d.status ? dato('Status CRM', d.status) : null,
             d.giro ? dato('Giro', d.giro) : null),
           d.expediente ? el('a', { href: `#/expediente/${d.expediente.id}` },
-            `Ver expediente: ${ETAPA_TXT[d.expediente.etapa]}${d.expediente.estado !== 'activo' ? ` (${d.expediente.estado})` : ''}`) : null),
+            `Ver expediente: ${d.expediente.estado === 'perdido' ? 'Cte. Sin Interés' : ETAPA_TXT[d.expediente.etapa]}${d.expediente.estado === 'pausado' ? ' (pausado)' : ''}`) : null),
         d.id_crm ? el('section', { class: 'tarjeta' },
           el('h2', {}, 'Compra de los últimos 12 meses'),
           c12 ? el('div', { class: 'kpis' },
@@ -129,6 +136,19 @@ export async function renderFicha(cont, { perfil, params }) {
             margen && 'saldo_total' in d ? el('div', { class: 'kpi' }, el('span', { class: 'kpi-et' }, 'Saldo total'), el('span', { class: 'kpi-v' }, dinero(d.saldo_total)),
               el('span', { class: ['kpi-n', d.saldo_vencido > 0 && 'rojo'] }, `vencido ${dinero(d.saldo_vencido)}`)) : null)
             : vacio('Sin datos de compra')) : null,
+        el('section', { class: 'tarjeta' },
+          el('h2', {}, 'Potencial'),
+          el('div', { class: 'kpis' },
+            el('div', { class: 'kpi' }, el('span', { class: 'kpi-et' }, 'Potencial llantas/mes'),
+              el('span', { class: 'kpi-v' }, d.potencial !== null && d.potencial !== undefined ? num(d.potencial) : 'sin datos'),
+              el('span', { class: 'kpi-n' }, 'camiones × 10 llantas al año ÷ 12')),
+            d.id_crm ? el('div', { class: 'kpi' }, el('span', { class: 'kpi-et' }, 'Participación'),
+              el('span', { class: 'kpi-v' }, d.participacion !== null && d.participacion !== undefined ? `${num(Math.round(100 * d.participacion))}%` : 'sin datos'),
+              el('span', { class: 'kpi-n' }, 'compra promedio de 3 meses ÷ potencial')) : null,
+            d.caida_3m !== null && d.caida_3m !== undefined ? el('div', { class: 'kpi' }, el('span', { class: 'kpi-et' }, 'Últimos 3 meses vs año anterior'),
+              el('span', { class: ['kpi-v', d.caida_3m < 60 && 'rojo'] }, `${num(d.caida_3m)}%`),
+              el('span', { class: 'kpi-n' }, d.caida_3m < 60 ? 'Caída' : 'sin caída')) : null)),
+        d.credito_express ? creditoExpress(d) : null,
         el('section', { class: 'tarjeta' }, el('h2', {}, 'Últimas interacciones'),
           d.interacciones.length ? el('div', { class: 'col', style: { gap: '6px', fontSize: '13px' } }, d.interacciones.map((i) => el('div', {},
             el('b', {}, fecha(i.fecha)), ` · ${TIPO_TXT[i.tipo]} · ${i.usuario || ''}${i.contacto ? ` · con ${i.contacto}` : ''}${i.primer_contacto ? ' · primer contacto' : ''}`)))
@@ -144,6 +164,24 @@ export async function renderFicha(cont, { perfil, params }) {
           d.id_crm ? el('button', { class: 'btn', type: 'button', on: { click: () => formularioCorreccion(correccion, d) } }, 'Solicitar corrección de datos') : null),
         correccion,
         d.id_crm ? el('p', { class: 'peq' }, 'Los datos del CRM no se editan aquí: la solicitud llega al administrador, se corrige en el ERP y se actualiza en la siguiente carga.') : null)));
+}
+
+// D-57: Crédito Express pendiente. Solo la bandera y la fecha de la lista; los saldos no viajan al EDN.
+function creditoExpress(d) {
+  const msg = el('div', { 'aria-live': 'assertive' });
+  const com = el('input', { id: 'ce-com', placeholder: 'Comentario (opcional)' });
+  return el('section', { class: 'tarjeta', id: 'credito-express' },
+    el('h2', {}, 'Crédito Express'),
+    el('div', { class: 'aviso ambar' }, el('b', {}, 'Documentación pendiente. '),
+      `Está en la lista de Crédito Express del ${fecha(d.credito_express.fecha_lista)}: recaba la documentación y entrégala a Cartera.`),
+    d.puede_entregar_ce ? el('div', { class: 'col', style: { gap: '8px' } },
+      el('label', { for: 'ce-com' }, 'Comentario', com),
+      el('button', { type: 'button', class: 'btn', on: { click: async (e) => {
+        e.currentTarget.disabled = true;
+        const { error } = await sb.rpc('entregar_credito_express', { p_idcliente: d.cuenta, p_comentario: com.value || null });
+        if (error) { montar(msg, mensajeError(textoError(error))); e.target.disabled = false; return; }
+        montar(e.target.closest('.col'), mensajeExito('Registrado: documentación entregada a Cartera.'));
+      } } }, 'Documentación entregada a Cartera'), msg) : null);
 }
 
 // Lista cerrada de campos (D-19).

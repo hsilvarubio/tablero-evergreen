@@ -18,7 +18,7 @@ const app = document.getElementById('app');
 
 const TODOS = ['admin', 'direccion', 'comercial', 'puente', 'negociacion', 'edn', 'coord_ca'];
 ruta('#/tablero', TODOS, tablero.render);
-ruta('#/agenda', ['puente', 'admin'], agenda.render);
+ruta('#/agenda', ['puente', 'admin', 'comercial', 'negociacion'], agenda.render);
 ruta('#/clientes', TODOS, clientes.renderLista);
 ruta('#/clientes/:id', TODOS, clientes.renderFicha);
 ruta('#/interaccion', ['edn', 'puente', 'admin'], interaccion.render);
@@ -32,9 +32,9 @@ ruta('#/admin', ['admin'], admin.render);
 const MENU = {
   admin: [['#/tablero', 'Tablero'], ['#/agenda', 'Agenda'], ['#/clientes', 'Clientes'], ['#/incorporacion', 'Incorporación'], ['#/negociaciones', 'Negociaciones'], ['#/entregas', 'Entregas por validar'], ['#/admin', 'Admin']],
   puente: [['#/tablero', 'Tablero'], ['#/agenda', 'Agenda'], ['#/clientes', 'Clientes'], ['#/incorporacion', 'Incorporación'], ['#/negociaciones', 'Negociaciones']],
-  comercial: [['#/tablero', 'Tablero'], ['#/clientes', 'Clientes'], ['#/incorporacion', 'Incorporación'], ['#/negociaciones', 'Negociaciones']],
+  comercial: [['#/tablero', 'Tablero'], ['#/agenda', 'Agenda'], ['#/clientes', 'Clientes'], ['#/incorporacion', 'Incorporación'], ['#/negociaciones', 'Negociaciones']],
   direccion: [['#/tablero', 'Tablero'], ['#/clientes', 'Clientes'], ['#/incorporacion', 'Incorporación'], ['#/negociaciones', 'Negociaciones']],
-  negociacion: [['#/tablero', 'Tablero'], ['#/clientes', 'Clientes'], ['#/negociaciones', 'Negociaciones']],
+  negociacion: [['#/tablero', 'Tablero'], ['#/agenda', 'Agenda'], ['#/clientes', 'Clientes'], ['#/negociaciones', 'Negociaciones']],
   coord_ca: [['#/tablero', 'Tablero'], ['#/entregas', 'Entregas por validar'], ['#/clientes', 'Clientes'], ['#/incorporacion', 'Incorporación']],
   edn: [['#/tablero', 'Inicio'], ['#/interaccion', 'Interacción'], ['#/clientes', 'Clientes']],
 };

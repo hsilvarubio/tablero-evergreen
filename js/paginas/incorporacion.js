@@ -1,17 +1,22 @@
 // Kanban de incorporación (C01-E6 §1, mockup Incorporacion.dc.html).
 import { sb } from '../supabase.js';
-import { el, montar, chip, num, barraProgreso, diasTexto, subsegCorto, mensajeError, textoError, cargando, selector, hoyISO } from '../ui.js';
+import { el, montar, chip, num, barraProgreso, diasTexto, subsegCorto, mensajeError, textoError, cargando, selector, hoyISO, fecha } from '../ui.js';
 
+// D-56: estatus del formato de Comercial, en este orden (la etapa interna no cambia).
 export const COLUMNAS = [
-  ['por_tomar', 'Por tomar'], ['presentacion', '1. Presentación'], ['inteligencia', '2. Inteligencia'],
-  ['propuesta', '3. Propuesta'], ['conexion_ca', '4. Conexión CA'], ['incorporado', '5. Incorporado'],
+  ['nuevo', 'Prospecto Nuevo'], ['seguimiento', 'En Seguimiento'], ['cotizacion', 'Cotización Enviada'],
+  ['negociacion', 'En Negociación'], ['ok_venta', 'OK Venta'], ['ok_cav', 'OK Entregado CAV'],
+  ['incorporado', 'Incorporado'], ['sin_interes', 'Cte. Sin Interés'],
 ];
-export const ETAPA_TXT = Object.fromEntries(COLUMNAS);
-const CREDITO_TXT = { no_aplica_contado: 'no aplica (contado)', documentos_solicitados: 'documentos solicitados', documentos_completos: 'documentos completos', en_revision: 'en revisión', autorizado: 'autorizado', rechazado: 'rechazado' };
+export const ESTATUS_TXT = Object.fromEntries(COLUMNAS);
+// Etapas internas de Héctor Real, nombradas en el lenguaje de Comercial.
+export const ETAPA_TXT = { por_tomar: 'Prospecto Nuevo', presentacion: 'En Seguimiento · presentación', inteligencia: 'En Seguimiento · inteligencia',
+  propuesta: 'Cotización / negociación', conexion_ca: 'OK Venta · conexión CAV', incorporado: 'Incorporado' };
+const CREDITO_TXT = { no_aplica_contado: 'no aplica (contado)', documentos_solicitados: 'documentos solicitados', documentos_completos: 'documentos completos', documentacion_entregada_cartera: 'documentación entregada a Cartera', en_revision: 'en revisión', autorizado: 'autorizado', rechazado: 'rechazado' };
 const PRES_TXT = { por_agendar: 'Por agendar', agendada: 'Agendada', realizada: 'Realizada', reagendar: 'Reagendar' };
 const PROP_TXT = { cotizacion_enviada: 'Cotización enviada', en_negociacion: 'En negociación', ganada: 'Ganada', perdida: 'Perdida' };
 
-const f = { estado: 'activo', zona: '', edn: '', subsegmento: '' };
+const f = { estado: '', zona: '', edn: '', subsegmento: '' };
 
 function estadoTarjeta(t) {
   const dias = t.dias_etapa;
@@ -51,7 +56,7 @@ export async function render(cont) {
     selector({ 'aria-label': 'Zona', class: 'auto', on: { change: cambiar('zona') } }, [{ valor: '', texto: 'Zona: todas' }, ...(fil.zonas || []).map((z) => ({ valor: z.zona, texto: `${z.zona} · ${z.nombre}` }))], f.zona),
     selector({ 'aria-label': 'EDN', class: 'auto', on: { change: cambiar('edn') } }, [{ valor: '', texto: 'EDN: todos' }, ...edns.map((x) => ({ valor: x.id, texto: x.nombre }))], f.edn),
     selector({ 'aria-label': 'Subsegmento', class: 'auto', on: { change: cambiar('subsegmento') } }, [{ valor: '', texto: 'Subsegmento: todos' }, ...(fil.subsegmentos || []).map((s) => ({ valor: s.subsegmento, texto: s.corto }))], f.subsegmento),
-    selector({ 'aria-label': 'Estado', class: 'auto', on: { change: cambiar('estado') } }, [{ valor: 'activo', texto: 'Estado: Activos' }, { valor: 'pausado', texto: 'Pausados' }, { valor: 'perdido', texto: 'Perdidos' }], f.estado));
+    selector({ 'aria-label': 'Estado', class: 'auto', on: { change: cambiar('estado') } }, [{ valor: '', texto: 'Estado: Todos' }, { valor: 'activo', texto: 'Solo activos' }, { valor: 'pausado', texto: 'Pausados' }, { valor: 'perdido', texto: 'Cte. Sin Interés' }], f.estado));
   const kpis = el('div', { class: 'kpis' });
   const tablero = el('div', { class: 'kanban-caja' });
   montar(cont,
@@ -60,12 +65,12 @@ export async function render(cont) {
         el('div', { class: 'sub' }, 'El EDN abre la puerta; Héctor Real lleva al cliente hasta la venta consistente')),
       filtros),
     kpis, tablero,
-    el('div', { class: 'peq' }, 'Las tarjetas dicen qué falta para avanzar. Pausados y perdidos salen del tablero; se consultan con el filtro de estado.'));
+    el('div', { class: 'peq' }, 'Las tarjetas dicen qué falta para avanzar. Los pausados se quedan en su columna marcados como Pausado.'));
 
   async function pintar() {
     montar(tablero, cargando());
     const [{ data, error }, emb] = await Promise.all([
-      sb.rpc('kanban_expedientes', { p_estado: f.estado }),
+      sb.rpc('kanban_expedientes', { p_estado: f.estado || null }),
       sb.rpc('embudo', { p_zona: f.zona || null, p_edn: f.edn || null })]);
     if (error) { montar(tablero, mensajeError(textoError(error))); return; }
     if (!emb.error) {
@@ -79,12 +84,15 @@ export async function render(cont) {
           el('span', { class: 'kpi-v' }, e.dias_promedio === null ? '—' : num(e.dias_promedio, 1)), el('span', { class: 'kpi-n' }, etapaLenta)));
     }
     const filas = data.filter((t) => (!f.zona || t.zona === f.zona) && (!f.edn || t.edn_id === f.edn) && (!f.subsegmento || t.subsegmento === f.subsegmento));
-    montar(tablero, el('div', { class: 'kanban' }, COLUMNAS.map(([etapa, titulo]) => {
-      const col = filas.filter((t) => t.etapa === etapa);
-      return el('section', { class: ['columna', etapa === 'por_tomar' && 'por-tomar'], 'aria-label': titulo },
+    montar(tablero, el('div', { class: 'kanban' }, COLUMNAS.map(([estatus, titulo]) => {
+      const col = filas.filter((t) => t.estatus === estatus);
+      return el('section', { class: ['columna', estatus === 'nuevo' && 'por-tomar'], 'aria-label': titulo, dataset: { estatus } },
         el('h2', { class: 'columna-cab' }, titulo, el('span', {}, String(col.length))),
         col.map((t) => el('a', { class: 'ficha', href: `#/expediente/${t.id}` },
-          el('b', {}, t.nombre), `${subsegCorto(t.subsegmento)} · ${t.edn || 'sin EDN'}`, el('br'), estadoTarjeta(t),
+          el('b', {}, t.nombre), `${subsegCorto(t.subsegmento)} · ${t.edn || 'sin EDN'}`, el('br'),
+          t.estado === 'pausado' ? [chip('Pausado', 'rojo'), ' '] : null,
+          t.estado === 'perdido' ? null : estadoTarjeta(t),
+          t.proxima_accion ? [el('br'), el('span', { class: 'sub' }, `Próxima acción: ${t.proxima_accion}${t.proxima_fecha ? ` · ${fecha(t.proxima_fecha)}` : ''}`)] : null,
           t.credito && ['propuesta', 'conexion_ca'].includes(t.etapa) ? [el('br'), el('span', { class: 'sub' }, `Crédito: ${CREDITO_TXT[t.credito]}`)] : null,
           t.estado !== 'activo' && t.motivo_estado ? [el('br'), el('span', { class: 'sub' }, t.motivo_estado)] : null)));
     })));

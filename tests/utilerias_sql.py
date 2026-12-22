@@ -78,7 +78,7 @@ PEQUENOS = "PEQUEÑOS TRANSPORTISTAS"
 HOMBRES = "HOMBRES CAMION"
 
 # Llaves que un rol sin margen nunca debe recibir (D-25).
-LLAVES_SENSIBLES = {"margen_pct", "saldo_total", "saldo_vencido", "saldo_vigente", "utilidad_bruta", "utilidad"}
+LLAVES_SENSIBLES = {"margen_pct", "saldo_total", "saldo_vencido", "saldo_vigente", "utilidad_bruta", "utilidad", "margen_objetivo"}
 
 INSUF = psycopg.errors.InsufficientPrivilege
 RAISE = psycopg.errors.RaiseException

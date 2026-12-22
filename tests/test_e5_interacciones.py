@@ -1,4 +1,5 @@
-"""C01-E5 — Interacciones y primer contacto (D-13, D-15, D-17)."""
+"""C01-E5 — Interacciones y primer contacto (D-13, D-15, D-17), adaptadas a C-02: tres resultados (D-52) y
+expediente automático (D-54, T-19) en lugar de la casilla "pasar a Héctor Real"."""
 from __future__ import annotations
 
 import json
@@ -16,8 +17,12 @@ BASE = {
     "tipo": "presencial", "resultado": "con_interlocutor_interesado",
     "contacto_nombre": "PRUEBA Ana Interlocutora", "contacto_puesto": "PRUEBA Compras",
     "contacto_medio": "5500000001", "unidades": 30, "subsegmento": GRANDES,
-    "siguiente_paso": "PRUEBA llamar", "nota": "PRUEBA nota",
+    "nota": "PRUEBA nota",
 }
+# Con siguiente paso del catálogo y los datos completos, el expediente se abre solo (D-54).
+PASA = {"siguiente_paso": "Presentación con Héctor Real", "siguiente_fecha": "2099-01-01"}
+# Sin siguiente paso no se abre.
+NO_PASA = {"resultado": "sin_interes_por_ahora"}
 
 
 def registrar(cn, uid, **cambios):
@@ -46,8 +51,8 @@ def esc(tx):
 # ---------------------------------------------------------------- una cuenta y un expediente por empresa
 def test_dos_edn_mismo_prospecto_una_cuenta_un_expediente(esc):
     cn, u, d = esc
-    r1 = registrar(cn, u["edn"], prospecto_id=d["pros"], pasar_a_hr=True)
-    r2 = registrar(cn, u["edn2"], prospecto_id=d["pros"], pasar_a_hr=True,
+    r1 = registrar(cn, u["edn"], prospecto_id=d["pros"], **PASA)
+    r2 = registrar(cn, u["edn2"], prospecto_id=d["pros"], **PASA,
                    contacto_nombre="PRUEBA Otro", contacto_puesto="PRUEBA Dueño")
     assert r1["cuenta_id"] == r2["cuenta_id"]
     assert r1["expediente_id"] == r2["expediente_id"] and r1["expediente_id"] is not None
@@ -63,16 +68,16 @@ def test_dos_edn_mismo_prospecto_una_cuenta_un_expediente(esc):
 
 def test_dos_edn_mismo_cliente_una_cuenta(esc):
     cn, u, _ = esc
-    r1 = registrar(cn, u["edn"], id_crm="PRUEBA_C1", pasar_a_hr=True)
-    r2 = registrar(cn, u["edn2"], id_crm="PRUEBA_C1", pasar_a_hr=True)
+    r1 = registrar(cn, u["edn"], id_crm="PRUEBA_C1", **PASA)
+    r2 = registrar(cn, u["edn2"], id_crm="PRUEBA_C1", **PASA)
     assert r1["cuenta_id"] == r2["cuenta_id"] and r1["expediente_id"] == r2["expediente_id"]
     assert uno(cn, "select count(*) from public.cuentas where id_crm = 'PRUEBA_C1'") == 1
 
 
 def test_sin_pasar_no_crea_expediente_y_reutiliza_cuenta(esc):
     cn, u, d = esc
-    r1 = registrar(cn, u["edn"], prospecto_id=d["pros"], resultado="sin_contacto")
-    r2 = registrar(cn, u["edn"], prospecto_id=d["pros"], resultado="sin_contacto")
+    r1 = registrar(cn, u["edn"], prospecto_id=d["pros"], **NO_PASA)
+    r2 = registrar(cn, u["edn"], prospecto_id=d["pros"], **NO_PASA)
     assert r1["cuenta_id"] == r2["cuenta_id"]
     assert r1["expediente_id"] is None and r1["primer_contacto"] is False
     assert uno(cn, "select count(*) from public.expedientes where cuenta_id = %s", (r1["cuenta_id"],)) == 0
@@ -81,7 +86,7 @@ def test_sin_pasar_no_crea_expediente_y_reutiliza_cuenta(esc):
 def test_expediente_por_tomar_y_cuenta_del_edn(esc):
     """D-13: la cuenta y el expediente quedan con el EDN (de la zona)."""
     cn, u, d = esc
-    r = registrar(cn, u["edn"], prospecto_id=d["pros"], pasar_a_hr=True)
+    r = registrar(cn, u["edn"], prospecto_id=d["pros"], **PASA)
     etapa, estado, edn_id, pc = cn.execute(
         "select etapa::text, estado::text, edn_id, primer_contacto_en = current_date from public.expedientes where id = %s",
         (r["expediente_id"],)).fetchone()
@@ -93,7 +98,7 @@ def test_expediente_por_tomar_y_cuenta_del_edn(esc):
 def test_empresa_nueva_crea_prospecto_edn(esc):
     cn, u, _ = esc
     r = registrar(cn, u["edn"], nueva={"nombre": "PRUEBA_NUEVA SA", "ciudad": CIUDAD1, "subsegmento": GRANDES},
-                  pasar_a_hr=True)
+                  **PASA)
     origen, zona, creado = cn.execute("select origen, zona, creado_por from public.prospectos where empresa = 'PRUEBA_NUEVA SA'").fetchone()
     assert (origen, zona, creado) == ("edn", Z1, u["edn"])
     assert r["expediente_id"] is not None
@@ -101,39 +106,44 @@ def test_empresa_nueva_crea_prospecto_edn(esc):
 
 def test_datos_basicos_solo_si_faltan(esc):
     cn, u, d = esc
-    r = registrar(cn, u["edn"], prospecto_id=d["pros"], resultado="sin_contacto", unidades=30)
-    registrar(cn, u["edn"], prospecto_id=d["pros"], resultado="sin_contacto", unidades=999, subsegmento="MACRO TRANSPORTISTAS")
+    r = registrar(cn, u["edn"], prospecto_id=d["pros"], **NO_PASA, unidades=30)
+    registrar(cn, u["edn"], prospecto_id=d["pros"], **NO_PASA, unidades=999, subsegmento="MACRO TRANSPORTISTAS")
     unidades, sub = cn.execute("select unidades, subsegmento from public.cuentas where id = %s", (r["cuenta_id"],)).fetchone()
     assert float(unidades) == 25 and sub == GRANDES  # ya venían del prospecto: no se sobreescriben
 
 
 # ---------------------------------------------------------------- D-15 en la base
 def test_d15_prospecto_nuevo_hombres_camion(esc):
+    """D-15/D-54: la interacción se registra, pero nunca abre expediente y dice por qué."""
     cn, u, _ = esc
-    sql, params = registrar_sql(nueva={"nombre": "PRUEBA_HC", "ciudad": CIUDAD1, "subsegmento": HOMBRES},
-                                subsegmento=HOMBRES, pasar_a_hr=True)
-    falla(cn, u["edn"], sql, params, exc=RAISE, match="No cuenta para la meta")
-    assert uno(cn, "select count(*) from public.prospectos where empresa = 'PRUEBA_HC'") == 0
+    r = registrar(cn, u["edn"], nueva={"nombre": "PRUEBA_HC", "ciudad": CIUDAD1, "subsegmento": HOMBRES},
+                  subsegmento=HOMBRES, **PASA)
+    assert r["expediente_id"] is None and r["primer_contacto"] is False
+    assert "no abre expediente" in r["motivo_expediente"]
+    assert uno(cn, "select count(*) from public.expedientes e join public.cuentas k on k.id = e.cuenta_id "
+                   "join public.prospectos p on p.id = k.prospecto_id where p.empresa = 'PRUEBA_HC'") == 0
 
 
 def test_d15_prospecto_pequenos(esc):
     cn, u, d = esc
-    sql, params = registrar_sql(prospecto_id=d["pros_peq"], subsegmento=PEQUENOS, pasar_a_hr=True)
-    falla(cn, u["edn"], sql, params, exc=RAISE, match="No cuenta para la meta")
+    r = registrar(cn, u["edn"], prospecto_id=d["pros_peq"], subsegmento=PEQUENOS, **PASA)
+    assert r["expediente_id"] is None and "no abre expediente" in r["motivo_expediente"]
+    assert uno(cn, "select count(*) from public.expedientes where cuenta_id = %s", (r["cuenta_id"],)) == 0
 
 
 def test_d15_sin_pasar_si_registra(esc):
-    """Sin pasar a Héctor Real, la interacción con un Pequeño sí se registra (no abre expediente)."""
+    """Sin siguiente paso, la interacción con un Pequeño se registra y no abre expediente."""
     cn, u, d = esc
     r = registrar(cn, u["edn"], prospecto_id=d["pros_peq"], subsegmento=PEQUENOS)
     assert r["expediente_id"] is None
 
 
-def test_d15_cliente_hombres_camion_si_abre(esc):
-    """D-15 aplica a Pequeños y Hombres camión NUEVOS: un cliente del CRM sí abre expediente."""
+def test_d15_cliente_hombres_camion_no_abre(esc):
+    """T-19 (C-02): D-54 es literal: abre_expediente también aplica a clientes del CRM."""
     cn, u, _ = esc
-    r = registrar(cn, u["edn"], id_crm="PRUEBA_CHC", subsegmento=HOMBRES, pasar_a_hr=True)
-    assert r["expediente_id"] is not None
+    r = registrar(cn, u["edn"], id_crm="PRUEBA_CHC", subsegmento=HOMBRES, **PASA)
+    assert r["expediente_id"] is None and "no abre expediente" in r["motivo_expediente"]
+    assert uno(cn, "select count(*) from public.expedientes where cuenta_id = %s", (r["cuenta_id"],)) == 0
 
 
 @pytest.mark.parametrize("sub", [PEQUENOS, HOMBRES, None])
@@ -155,11 +165,11 @@ def test_d15_trigger_reactivar(esc):
 # ---------------------------------------------------------------- reabrir, faltantes, permisos
 def test_reabrir_desde_perdido(esc):
     cn, u, d = esc
-    r = registrar(cn, u["edn"], prospecto_id=d["pros"], pasar_a_hr=True)
+    r = registrar(cn, u["edn"], prospecto_id=d["pros"], **PASA)
     with como(cn, u["puente"]):
         cn.execute("select public.cambiar_estado_expediente(%s, 'perdido', 'PRUEBA sin interés')", (r["expediente_id"],))
     assert uno(cn, "select estado::text from public.expedientes where id = %s", (r["expediente_id"],)) == "perdido"
-    r2 = registrar(cn, u["edn"], prospecto_id=d["pros"], pasar_a_hr=True)
+    r2 = registrar(cn, u["edn"], prospecto_id=d["pros"], **PASA)
     assert r2["expediente_id"] == r["expediente_id"] and r2["primer_contacto"] is True
     fila = cn.execute("select etapa::text, estado::text, motivo_estado, responsable_id from public.expedientes where id = %s",
                       (r["expediente_id"],)).fetchone()
@@ -170,21 +180,49 @@ def test_reabrir_desde_perdido(esc):
 
 
 @pytest.mark.parametrize("quita,texto", [
-    ("contacto_nombre", "nombre"), ("contacto_puesto", "puesto"), ("contacto_medio", "celular o correo"),
+    ("contacto_nombre", "el nombre del contacto"), ("contacto_puesto", "el puesto del contacto"),
 ])
-def test_pasar_faltan_datos(esc, quita, texto):
+def test_faltan_datos_no_abre_y_explica(esc, quita, texto):
+    """D-54: sin nombre o puesto la interacción se registra, no abre expediente y dice qué falta."""
     cn, u, d = esc
-    sql, params = registrar_sql(prospecto_id=d["pros"], pasar_a_hr=True, **{quita: ""})
-    falla(cn, u["edn"], sql, params, exc=RAISE, match=f"faltan: .*{texto}")
-    # Nada quedó registrado (la función es atómica).
-    assert uno(cn, "select count(*) from public.cuentas where prospecto_id = %s", (d["pros"],)) == 0
+    r = registrar(cn, u["edn"], prospecto_id=d["pros"], **PASA, **{quita: ""})
+    assert r["expediente_id"] is None and texto in r["faltan_expediente"]
+    assert uno(cn, "select count(*) from public.expedientes where cuenta_id = %s", (r["cuenta_id"],)) == 0
 
 
-def test_pasar_faltan_unidades_y_subsegmento(esc):
+def test_medio_de_contacto_no_es_obligatorio(esc):
+    """D-54 pide nombre y puesto; el celular o correo es opcional."""
+    cn, u, d = esc
+    r = registrar(cn, u["edn"], prospecto_id=d["pros"], contacto_medio="", **PASA)
+    assert r["expediente_id"] is not None
+
+
+def test_faltan_unidades_y_subsegmento(esc):
     cn, u, _ = esc
-    sql, params = registrar_sql(nueva={"nombre": "PRUEBA_SIN_DATOS", "ciudad": CIUDAD1}, unidades=None,
-                                subsegmento=None, pasar_a_hr=True)
-    falla(cn, u["edn"], sql, params, exc=RAISE, match="faltan: .*unidades.*subsegmento")
+    r = registrar(cn, u["edn"], nueva={"nombre": "PRUEBA_SIN_DATOS", "ciudad": CIUDAD1}, unidades=None,
+                  subsegmento=None, **PASA)
+    assert r["expediente_id"] is None
+    assert {"las unidades", "el subsegmento"} <= set(r["faltan_expediente"])
+
+
+def test_sin_siguiente_paso_no_abre(esc):
+    cn, u, d = esc
+    r = registrar(cn, u["edn"], prospecto_id=d["pros"])
+    assert r["expediente_id"] is None and r["faltan_expediente"] == ["el siguiente paso"]
+
+
+@pytest.mark.parametrize("resultado", ["sin_contacto", "no_le_interesa", "otro"])
+def test_solo_tres_resultados(esc, resultado):
+    """D-52: Interesado, Pide propuesta, Sin interés por ahora."""
+    cn, u, d = esc
+    sql, params = registrar_sql(prospecto_id=d["pros"], resultado=resultado)
+    falla(cn, u["edn"], sql, params, exc=RAISE, match="Elige cómo te fue")
+
+
+def test_siguiente_paso_fuera_de_catalogo(esc):
+    cn, u, d = esc
+    sql, params = registrar_sql(prospecto_id=d["pros"], siguiente_paso="PRUEBA llamar", siguiente_fecha="2099-01-01")
+    falla(cn, u["edn"], sql, params, exc=RAISE, match="catálogo")
 
 
 def test_fecha_futura_rechazada(esc):
@@ -210,7 +248,7 @@ def test_roles_que_si_registran(esc, rol):
 # ---------------------------------------------------------------- corregir primer contacto (E5 §6)
 def test_corregir_mientras_por_tomar(esc):
     cn, u, d = esc
-    r = registrar(cn, u["edn"], prospecto_id=d["pros"], pasar_a_hr=True)
+    r = registrar(cn, u["edn"], prospecto_id=d["pros"], **PASA)
     with como(cn, u["edn"]):
         cn.execute("select public.corregir_interaccion(%s, %s::jsonb)",
                    (r["interaccion_id"], json.dumps({"contacto_puesto": "PRUEBA Director", "unidades": 45})))

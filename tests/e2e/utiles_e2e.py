@@ -23,9 +23,11 @@ def limpiar(adm):
     _rest(adm, "DELETE", "prospectos?empresa=like.PRUEBA\\_*", headers=h)
     _rest(adm, "DELETE", "ventas?idcliente=like.PRUEBA\\_*", headers=h)
     _rest(adm, "DELETE", "clientes?id_crm=like.PRUEBA\\_*", headers=h)
+    _rest(adm, "DELETE", "regiones?sucursal=like.PRUEBA\\_*", headers=h)
     _rest(adm, "DELETE", "sucursales?sucursal=like.PRUEBA\\_*", headers=h)
     if ids:
         _rest(adm, "DELETE", f"interacciones?usuario_id=in.({ids})", headers=h)
+        _rest(adm, "DELETE", f"semanas_campo?usuario_id=in.({ids})", headers=h)
 
 
 def entrar(page, base_url, correo, esperar_app=True):

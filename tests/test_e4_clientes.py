@@ -228,7 +228,7 @@ def test_d33_interaccion_con_cliente_de_otra_zona_no_abre_su_ficha(esc):
     import json
     cn, u = esc
     crear_contacto(cn, "PRUEBA_CTA2", "PRUEBA Contacto Z2", "PRUEBA_FZ2")
-    p = {"id_crm": "PRUEBA_C2", "tipo": "llamada", "resultado": "sin_contacto", "nota": "PRUEBA"}
+    p = {"id_crm": "PRUEBA_C2", "tipo": "llamada", "resultado": "sin_interes_por_ahora", "nota": "PRUEBA"}
     r = rpc_json(cn, u["edn"], "select public.registrar_interaccion(%s::jsonb)", (json.dumps(p),))
     assert r["cuenta_id"]
     falla(cn, u["edn"], "select public.ficha_cliente('PRUEBA_C2')", exc=RAISE, match="No tienes acceso")
@@ -244,7 +244,7 @@ def test_d33_prospecto_creado_en_otra_zona_no_abre_su_ficha(esc):
     import json
     cn, u = esc
     p = {"nueva": {"nombre": "PRUEBA_Nueva Z2", "ciudad": CIUDAD2, "subsegmento": "GRANDES TRANSPORTISTAS"},
-         "tipo": "llamada", "resultado": "sin_contacto", "nota": "PRUEBA"}
+         "tipo": "llamada", "resultado": "sin_interes_por_ahora", "nota": "PRUEBA"}
     rpc_json(cn, u["edn"], "select public.registrar_interaccion(%s::jsonb)", (json.dumps(p),))
     pid, zona = cn.execute("select id, zona from public.prospectos where empresa = 'PRUEBA_Nueva Z2'").fetchone()
     assert zona == Z2

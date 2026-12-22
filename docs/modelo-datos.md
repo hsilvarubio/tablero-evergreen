@@ -30,10 +30,26 @@ Funciones auxiliares (SECURITY DEFINER, `search_path` fijo, **solo ejecutables p
 
 - **`clientes`** ← `CRM.xlsx`. `id_crm` (PK ← `ID`), `cuenta` (← `Cuenta`, **no único**: 27 repetidas), `cliente`, `rfc`, `agrupador`, `segmento`, `subsegmento`, `sucursal`, `asesor`, `abreviacion`, `status`, `direccion`, `colonia`, `cp`, `poblacion`, `parque_vehicular`, `camiones`, `potencial_mensual` (← `Suma de PotImpMensual`), `venta_ult_mes`, `venta_u365`, `saldo_vigente`, `saldo_vencido`, `saldo_total`. Limpieza: quitar la fila "Total general", convertir "(en blanco)" a nulo, quitar saltos de línea en nombres.
 - **`contactos_crm`** ← `CONTACTOS.xlsx`. PK (`sisflota_folio`, `cont_folio`). `cuenta` (← `Cuenta_Mizar`), `ciudad`, `contacto`, `puesto`, `email`, `telefono`, `celular`. "(blank)" → nulo; teléfono 1111111111 → nulo; nombres "CONTACTO" y "PENDIENTE" se guardan pero se marcan `nombre_generico = true`.
-- **`ventas`** ← `VENTAS_*.csv` (detalle diario por cliente y producto). `fecha`, `anio`, `mes`, `idcliente`, `cliente`, `segmento`, `subsegmento`, `agrupador`, `linea_negocio`, `familia`, `producto`, `sucursal`, `ejecutivo`, `venta`, `utilidad_bruta`, `unidades`, `carga_id`. Montos vienen como `$3754` y negativos como `($4)`; el margen % se recalcula, no se carga. Una carga reemplaza los meses que trae el archivo.
-- **`ventas_hist_mensual`** ← hoja *Ventas* de Evergreen (2024–2026 mensual, 4 subsegmentos meta). Para comparativos contra el año anterior y detectar caídas.
+- **`ventas`** ← `VENTAS_*.xlsx` o `VENTAS_*.csv` (D-60; detalle diario por cliente y producto). `fecha`, `anio`, `mes`, `idcliente`, `cliente`, `segmento`, `subsegmento`, `agrupador`, `linea_negocio`, `familia`, `producto`, `sucursal`, `ejecutivo`, `venta`, `utilidad_bruta`, `unidades`, `carga_id`. Montos vienen como `$3754` y negativos como `($4)`; el margen % se recalcula, no se carga. Una carga reemplaza los meses que trae el archivo.
+- **`ventas_hist_mensual`** ← hoja *Ventas* de Evergreen (2024–2026 mensual, 4 subsegmentos meta). Desde C-02 es solo respaldo: toda regla usa `ventas` y cae al histórico únicamente para los meses que `ventas` no tiene.
 - **`prospectos`** ← hojas *Top Evergreen*, *Universo Transporte* y *Universo Otros Giros*. `id` (uuid), `empresa`, `razon_social`, `rfc` (nulo por ahora), `ciudad`, `subsegmento_estimado`, `lugar_top` (nulo si no está en el Top), `en_top` (bool), `tipo` (Prospecto / Recuperación / Cliente activo), `idcliente` (si cruza con CRM), `giro`, `actividad`, `personal_ciudad`, `estados_presencia`, `municipio`, `direccion`, `telefono`, `correo`, `web`, `fuente`, `confianza_cruce`, `nota`, `origen` (`evergreen` / `salomon` / `edn`). Lista objetivo inicial = `en_top = true`.
 - **`cargas`**: bitácora de cada carga: `tabla`, `archivo`, `renglones`, `usuario`, `entorno`, `fecha`.
+
+### Agregado en C-02 (0012–0017)
+
+- **`regiones`** ← `REGIONES*.xlsx` (D-61): `sucursal` (PK), `region`, `zona`, `plaza`. La plaza agrupa sucursales para filtros y semana de campo.
+- **`configuracion`**: `clave`, `valor` (texto). Entre otras: `fecha_corte_base`, `base_meses`, `llantas_por_camion_anio` (D-50, 10), `cuentas_edn_mes`, `margen_objetivo` (solo roles con margen), `tripartita_ultima`.
+- **`cuentas_base`** (D-46): clientes con compra de Llanta Camión en los 12 meses previos al corte; se congela con `congelar_base()` (admin). `origen` = `ventas` o `historico`.
+- **`v_ventas_fuente`** (vista, security invoker): cada renglón de Llanta Camión con su `fuente` (D-45): F1 cuentas base, F2 cuentas nuevas, F3 recuperación, OTROS.
+- **`metas_fuente`**, **`metas_detalle`** (D-47, D-48): piezas y cuentas nuevas por mes y fuente, y su reparto por zona/EDN; `generar_metas(p_reemplazar)` con `reparto_f1..f3`, `edn_reparto`, `cuentas_f2_mes`.
+- **`credito_express`** ← `CRedito_Express_DDMMAAAA.xlsx` (D-57; reemplazo completo): `idcliente`, `cliente`, `tipo`, `plazo`, `limite`, `saldo`, `vencido` (sensibles, D-25), `fecha_lista`. **`credito_express_entregas`** sobrevive a las cargas.
+- Clientes: `potencial_llantas_mes` = camiones × factor / 12 y `participacion` (T-15: nulo sin camiones).
+- **`interacciones`** v2: `resultado` solo `con_interlocutor_interesado`, `pide_propuesta`, `sin_interes_por_ahora`; `tipo_visita` (catálogo), `acuerdos`, `monto_potencial`; `siguiente_paso` del catálogo con fecha obligatoria.
+- **`expedientes`** v2: `num_bases`, `estados`, `monto_potencial_mes`, `acuerdos`, `proxima_accion`, `proxima_fecha`. Se abre solo al registrar una interacción completa (D-54) y se reabre desde *perdido*. Estatus comercial de 8 columnas = `estatus_comercial(etapa, estado, prop_estatus, ca_validacion)` (D-56, T-20).
+- **`expediente_competencia`**: competidores por expediente (marca, precio, condiciones…); escriben puente/admin por función, con evento `competencia`.
+- **`ejecutivas_negociacion`** (EJECUTIVO6 Ilse R., EJECUTIVO7 Gladys A.; `perfil_id` lo liga el Orquestador) y **`tripartitas`**: llamada EDN + Héctor Real + ejecutiva (alternada) + Comercial; aparece en las 4 agendas.
+- **`semanas_campo`**: el EDN declara una semana (≤ 7 días) en una plaza; su agenda se filtra a esa plaza.
+- **`cargas_pendientes`**, **`cargas_staging`** (E6): staging privado de las cargas desde Admin; sin políticas ni grants a `authenticated`, solo funciones `carga_*` que exigen admin.
 
 ## 4. Operación
 
@@ -62,6 +78,6 @@ Contacto: `nombre`, `puesto`, `celular`, `telefono`, `email`, `contacto nuevo`.
 - **Clientes con venta**: `idcliente` distintos con piezas > 0 en el mes dentro del universo meta.
 - **Primera compra de un expediente**: primera fecha con venta > 0 en `ventas` para la `cuenta` del cliente (`ca_id_crm` → `clientes.cuenta`), posterior a la fecha del primer contacto.
 - **Incorporado (automático)**: compras en 2 meses calendario distintos o más desde la primera compra.
-- **Caída**: venta del año en curso < 60% de la del mismo periodo del año anterior (`ventas_hist_mensual`).
-- **Agenda**: se calcula con funciones SQL (`agenda_edn()`, `agenda_puente()`) que devuelven la lista priorizada del usuario que llama.
+- **Caída**: agenda (C-01, `_caida_clientes`) = venta del año en curso < 60% del mismo periodo del año anterior. Pantalla de clientes y agenda de Héctor Real (D-58, `_caida_3m`): últimos 3 meses calendario completos contra los mismos del año anterior. Ambas leen `ventas` y caen al histórico solo para meses que falten.
+- **Agenda**: se calcula con funciones SQL (`agenda_edn()`, `agenda_puente()`, `agenda_comercial()`) que devuelven la lista priorizada del usuario que llama.
 - **Tablero**: funciones SQL (`tablero_resumen(filtros)`, etc.) que devuelven agregados. Las columnas de margen solo se llenan si `rol_actual()` está en (admin, direccion, comercial, puente) (D-25).
