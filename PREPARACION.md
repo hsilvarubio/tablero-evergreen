@@ -93,6 +93,15 @@ New-Item -ItemType Directory -Force C:\Datos\CRM-beta
 
 Copia ahí: `CRM.xlsx`, `CONTACTOS.xlsx`, los tres `VENTAS_*.csv`, `CAT_Grupos_2.xlsx`, `Evergreen_Base_Clientes_TyCMORS.xlsx`, y las dos plantillas de `plantillas-datos\` (`usuarios.csv` con los correos llenos; `zonas.csv` cuando tengas la asignación de EDN).
 
+**Un archivo por tipo y uno por mes de ventas (D-77).** Los respaldos (por ejemplo, el CRM anterior) van en otra carpeta, **fuera** de la de datos:
+
+```powershell
+New-Item -ItemType Directory -Force C:\Datos\CRM-respaldo
+Move-Item C:\Datos\CRM-beta\CRM_anterior*.xlsx C:\Datos\CRM-respaldo\
+```
+
+Si dos archivos coinciden con el mismo patrón (`CRM*.xlsx`, `CONTACTOS*.xlsx`, `REGIONES*.xlsx`…) o dos archivos de ventas traen el mismo mes, `cargar_datos.py` se detiene con la lista de archivos y no carga nada. Los archivos de ventas se llaman `VENTAS_AAAA_MM.xlsx` (o `VENTAS_MMM_AAAA.csv`). Para cargar un solo mes de ventas: `--solo ventas --mes 2026-12`. La prueba en seco (`--en-seco`) muestra el archivo exacto que tomaría para cada tipo.
+
 ---
 
 ## Paso 9 · Primer commit

@@ -134,9 +134,56 @@ def buscar(carpeta: Path, patron: str) -> list[Path]:
     return sorted(p for p in carpeta.glob(patron) if p.is_file() and not p.name.startswith("~$"))
 
 
+RESPALDOS = r"C:\Datos\CRM-respaldo"
+
+
 def uno(carpeta: Path, patron: str) -> Path | None:
+    """El único archivo que coincide con el patrón. D-77: si hay más de uno, se detiene; nunca escoge en silencio."""
     r = buscar(carpeta, patron)
-    return r[-1] if r else None
+    if len(r) > 1:
+        sys.exit(f"ERROR: {len(r)} archivos coinciden con {patron} en {carpeta}:\n"
+                 + "".join(f"  - {x.name}\n" for x in r)
+                 + f"Deja solo el que se va a cargar; los respaldos van en {RESPALDOS}, fuera de la carpeta de datos (D-77).")
+    return r[0] if r else None
+
+
+MESES_CORTOS = ("ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC")
+
+
+def periodo_de_nombre(nombre: str) -> tuple[int, int] | None:
+    """Periodo de un archivo de ventas por su nombre: VENTAS_AAAA_MM.* o VENTAS_MMM_AAAA.* (D-60, D-77)."""
+    stem = Path(nombre).stem.upper()
+    m = re.match(r"VENTAS_(\d{4})_(\d{2})(?!\d)", stem)
+    if m and 1 <= int(m.group(2)) <= 12:
+        return int(m.group(1)), int(m.group(2))
+    m = re.match(r"VENTAS_([A-Z]{3})_(\d{4})(?!\d)", stem)
+    if m and m.group(1) in MESES_CORTOS:
+        return int(m.group(2)), MESES_CORTOS.index(m.group(1)) + 1
+    return None
+
+
+def archivos_ventas(carpeta: Path, anio: int | None = None, mes: tuple[int, int] | None = None) -> list[Path]:
+    """Archivos de ventas a cargar, uno por mes. D-77: se detiene si un archivo no dice su mes en el nombre o si dos
+    archivos traen el mismo mes. Con --anio o --mes filtra por el periodo del nombre (no por números sueltos)."""
+    todos = buscar(carpeta, "VENTAS_*.csv") + buscar(carpeta, "VENTAS_*.xlsx")
+    sin = [p.name for p in todos if periodo_de_nombre(p.name) is None]
+    if sin:
+        sys.exit("ERROR: no reconozco el mes de estos archivos de ventas: " + ", ".join(sin)
+                 + ".\nNómbralos VENTAS_AAAA_MM.xlsx (o VENTAS_MMM_AAAA.csv) o muévelos a " + RESPALDOS + " (D-77).")
+    por_mes: dict[tuple[int, int], list[Path]] = {}
+    for p in todos:
+        por_mes.setdefault(periodo_de_nombre(p.name), []).append(p)
+    dobles = {k: v for k, v in por_mes.items() if len(v) > 1}
+    if dobles:
+        sys.exit("ERROR: más de un archivo de ventas para el mismo mes:\n"
+                 + "".join(f"  {a}-{m:02d}: {', '.join(x.name for x in v)}\n" for (a, m), v in sorted(dobles.items()))
+                 + f"Deja uno por mes; los respaldos van en {RESPALDOS}, fuera de la carpeta de datos (D-77).")
+    elegidos = sorted(por_mes.items())
+    if anio:
+        elegidos = [(k, v) for k, v in elegidos if k[0] == anio]
+    if mes:
+        elegidos = [(k, v) for k, v in elegidos if k == mes]
+    return [v[0] for _, v in elegidos]
 
 
 def col(df, *opciones):
@@ -450,11 +497,19 @@ class Carga:
         return filas
 
     # --- ventas (reemplaza los meses de cada archivo) ---
-    def ventas(self, archivos: list[Path]):
+    def ventas(self, archivos: list[Path], solo_mes: tuple[int, int] | None = None):
         t0 = time.time()
         todas, vistos = [], {}
         for archivo in archivos:
             filas, descartadas = leer_ventas(archivo)
+            if solo_mes:
+                # --mes: solo los renglones de ese mes, aunque el archivo traiga otros.
+                otros = sum(1 for x in filas if (x["anio"], x["mes"]) != solo_mes)
+                filas = [x for x in filas if (x["anio"], x["mes"]) == solo_mes]
+                if otros:
+                    print(f"  AVISO {archivo.name}: se omiten {otros} renglones de otros meses (--mes)")
+                if not filas:
+                    sys.exit(f"ERROR: {archivo.name} no trae renglones de {solo_mes[0]}-{solo_mes[1]:02d}; no se borró nada.")
             meses = sorted({(x["anio"], x["mes"]) for x in filas})
             for am in meses:
                 if am in vistos:
@@ -736,11 +791,21 @@ def main() -> None:
     ap.add_argument("--carpeta", required=True)
     ap.add_argument("--perfil", action="store_true")
     ap.add_argument("--anio", type=int, help="solo los archivos de ventas de ese año (VENTAS_AAAA_MM.xlsx o VENTAS_MMM_AAAA.csv); carga parcial: no congela la base")
+    ap.add_argument("--mes", help="solo el archivo de ventas de ese mes, AAAA-MM (D-77); carga parcial: no congela la base")
     ap.add_argument("--solo", help="tablas a cargar separadas por coma (sucursales,zonas,regiones,productos,clientes,"
                                    "contactos,ventas,hist,prospectos,credito), o 'recalculos': no carga nada y solo corre"
                                    " los pasos finales (zonas mes por mes, potencial, base, metas, incorporación)")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
+    mes = None
+    if a.mes:
+        m = re.fullmatch(r"(\d{4})-(\d{2})", a.mes.strip())
+        if not m or not 1 <= int(m.group(2)) <= 12:
+            sys.exit("ERROR: --mes debe ser AAAA-MM, p. ej. 2026-12")
+        mes = (int(m.group(1)), int(m.group(2)))
+        if a.anio and a.anio != mes[0]:
+            sys.exit("ERROR: --anio y --mes no coinciden")
+    parcial = bool(a.anio or mes)
     carpeta = Path(a.carpeta)
     if not carpeta.is_dir():
         sys.exit(f"No existe la carpeta {carpeta}")
@@ -763,24 +828,36 @@ def main() -> None:
             confirmar_produccion("CARGAR PRODUCCION")
         c = Carga(Rest(url, llave), a.entorno)
     solo = set((a.solo or "sucursales,zonas,regiones,productos,clientes,contactos,ventas,hist,prospectos,credito").split(","))
+    if mes and solo != {"ventas"}:
+        # D-77: --mes solo recarga ventas; así un error del archivo ocurre antes de reemplazar cualquier tabla.
+        sys.exit("ERROR: --mes va con --solo ventas (p. ej. --solo ventas --mes 2026-12)")
     if "recalculos" in solo:
         if len(solo) > 1:
             sys.exit("--solo recalculos va solo, sin otras tablas")
         if a.en_seco:
             sys.exit("--solo recalculos necesita --entorno dev|prod (no hay nada que leer en seco)")
-        recalculos(c, congelar=not a.anio)
+        recalculos(c, congelar=not parcial)
         return
 
     evergreen = uno(carpeta, "Evergreen_Base_Clientes_TyCMORS*.xlsx")
     crm, cont, cat = uno(carpeta, "CRM*.xlsx"), uno(carpeta, "CONTACTOS*.xlsx"), uno(carpeta, "CAT_Grupos*.xlsx")
     zonas, regiones = uno(carpeta, "zonas.csv"), uno(carpeta, "REGIONES*.xlsx")
-    # D-60: Excel del ERP o CSV. Si un mes viene en dos archivos, queda el último (se avisa).
-    ventas = sorted(buscar(carpeta, "VENTAS_*.csv") + buscar(carpeta, "VENTAS_*.xlsx"), key=lambda p: p.stat().st_mtime)
-    if a.anio:
-        # Carga por año (producción > 5 min completa): el año va en el nombre del archivo.
-        ventas = [v for v in ventas if re.search(rf"(?<!\d){a.anio}(?!\d)", v.stem)]
+    # D-60: Excel del ERP o CSV, uno por mes (D-77: dos archivos del mismo mes detienen la carga).
+    ventas = archivos_ventas(carpeta, a.anio, mes) if "ventas" in solo else []
+    if a.anio and "ventas" in solo:
         print(f"Ventas de {a.anio}: {len(ventas)} archivos")
-    credito = uno(carpeta, "CRedito_Express_*.xlsx") or uno(carpeta, "Credito_Express_*.xlsx")
+    if mes:
+        print(f"Ventas de {mes[0]}-{mes[1]:02d}: {len(ventas)} archivo(s)")
+        if not ventas:
+            sys.exit(f"ERROR: no hay archivo de ventas de {mes[0]}-{mes[1]:02d} en {carpeta}")
+    credito = uno(carpeta, "C[Rr]edito_Express_*.xlsx")
+
+    # D-77: el archivo exacto que se toma para cada tipo (también en seco).
+    print("Archivos que se toman:")
+    for et, x in (("sucursales/histórico/prospectos", evergreen), ("clientes (CRM)", crm), ("contactos", cont),
+                  ("productos", cat), ("zonas", zonas), ("regiones", regiones), ("Crédito Express", credito)):
+        print(f"  {et}: {x.name if x else '(ninguno)'}")
+    print(f"  ventas: {', '.join(v.name for v in ventas) if ventas else '(ninguno)'}")
 
     clientes_f, ventas_f, productos_f, prospectos_f = [], [], set(), []
     if evergreen and "sucursales" in solo:
@@ -796,7 +873,7 @@ def main() -> None:
     if cont and "contactos" in solo:
         print("Cargando contactos…"); c.contactos(cont)
     if ventas and "ventas" in solo:
-        print("Cargando ventas…"); ventas_f = c.ventas(ventas)
+        print("Cargando ventas…"); ventas_f = c.ventas(ventas, mes)
     if evergreen and "hist" in solo:
         print("Cargando histórico mensual…"); c.ventas_hist(evergreen)
     if evergreen and "prospectos" in solo:
@@ -805,7 +882,7 @@ def main() -> None:
         print("Cargando Crédito Express…"); c.credito_express(credito)
 
     if not a.en_seco:
-        recalculos(c, congelar=not a.anio)
+        recalculos(c, congelar=not parcial)
 
     print("\n== Renglones " + ("leídos (en seco) ==" if a.en_seco else "cargados =="))
     for tabla, archivo, n in c.resumen:
