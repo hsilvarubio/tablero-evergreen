@@ -5,7 +5,8 @@ import {
   mensajeError, textoError, cargando, selector, tabla, subsegCorto,
 } from '../ui.js';
 import { salir } from '../app.js';
-import { tareaEdn } from './agenda.js';
+import { listaTareas } from './agenda.js';
+import { controlVista } from '../lista.js';
 import { ligaCuentas } from './cuentas_nuevas.js';
 
 export async function render(cont, ctx) {
@@ -25,6 +26,8 @@ async function inicioEdn(cont, { perfil }) {
   const sc = ag.data.semana_campo;
   const mes = mesLargo(d.mes);
   const caja = el('div', { class: 'col', style: { gap: '8px' } });
+  const control = controlVista('agenda', 'Cómo ver tus pendientes');
+  cont.classList.add('ancho-total');
 
   montar(cont,
     el('header', { class: 'movil-cab' },
@@ -54,9 +57,9 @@ async function inicioEdn(cont, { perfil }) {
         mini('Ganadas (1ª compra) mes', d.ganadas_mes)),
       sc ? null : el('button', { type: 'button', class: 'btn btn-bloque', id: 'btn-campo', on: { click: () => formCampo(caja) } }, 'Semana de campo'),
       caja,
-      el('div', { class: 'fila entre', style: { paddingTop: '4px' } }, el('h2', {}, 'Hoy te toca'),
-        el('span', { class: 'peq' }, sc ? `solo ${sc.plaza}` : 'por prioridad')),
-      tareas.length ? el('div', { class: 'col', style: { gap: '8px' }, id: 'hoy-te-toca' }, tareas.slice(0, 20).map((f, i) => tareaEdn(f, i + 1)))
+      el('div', { class: 'lista-cab', style: { paddingTop: '4px' } }, el('h2', {}, 'Hoy te toca'),
+        el('span', { class: 'peq' }, sc ? `solo ${sc.plaza}` : 'por prioridad'), control.nodo),
+      tareas.length ? el('div', { id: 'hoy-te-toca' }, listaTareas(tareas.slice(0, 20), control))
         : vacio(sc ? 'No hay pendientes en esta plaza.' : 'No tienes pendientes. Registra una interacción para empezar.')));
 }
 

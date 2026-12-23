@@ -3,11 +3,12 @@ import { sb } from '../supabase.js';
 const NEG_TXT = { en_negociacion: 'En negociación', cotizacion_enviada: 'Cotización enviada', ganada: 'Ganada', perdida: 'Perdida' };
 import {
   el, montar, chip, vacio, num, dinero, pct, fecha, mensajeError, mensajeExito, textoError, cargando, selector, debounce,
-  subsegCorto, tabla, diasDesde, ROLES_MARGEN,
+  subsegCorto, diasDesde, ROLES_MARGEN,
 } from '../ui.js';
 
 import { ETAPA_TXT } from './incorporacion.js';  // D-56: lenguaje de Comercial
 import { tarjetaDatosCrm, tarjetaContactos } from './edicion.js';
+import { controlVista, lista } from '../lista.js';
 const CREDITO_TXT = { no_aplica_contado: 'No aplica (contado)', documentos_solicitados: 'Documentos solicitados', documentos_completos: 'Documentos completos', documentacion_entregada_cartera: 'Documentación entregada a Cartera', en_revision: 'En revisión', autorizado: 'Autorizado', rechazado: 'Rechazado' };
 const TIPO_TXT = { presencial: 'Presencial', whatsapp: 'WhatsApp', llamada: 'Llamada', reunion_linea: 'Reunión en línea' };
 
@@ -34,6 +35,8 @@ export async function renderLista(cont, { perfil }) {
   const esEdn = perfil.rol === 'edn';
   const buscar = el('input', { type: 'search', 'aria-label': 'Buscar', placeholder: 'Buscar por nombre, No. CRM, RFC o contacto', value: f.texto, style: { flex: '1 1 280px' } });
   const resultados = el('div', { class: 'col' });
+  const control = controlVista('clientes', 'Cómo ver los clientes');
+  cont.classList.add('ancho-total');
   const cambiar = (k) => (e) => { f[k] = e.target.value; f.pagina = 0; pintar(); };
   const filtros = el('div', { class: 'filtros' }, buscar,
     selector({ 'aria-label': 'Plaza', class: 'auto', on: { change: cambiar('plaza') } }, [{ valor: '', texto: 'Plaza: todas' }, ...(fil.plazas || [])], f.plaza),
@@ -56,7 +59,7 @@ export async function renderLista(cont, { perfil }) {
       el('div', { class: 'fila' },
         ['admin', 'direccion', 'comercial', 'puente'].includes(perfil.rol) ? el('a', { class: 'btn', href: '#/sin-edn' }, 'Clientes sin EDN asignado') : null,
         ['edn', 'puente', 'admin'].includes(perfil.rol) ? el('a', { class: 'btn btn-primario', href: '#/interaccion' }, '+ Nuevo prospecto') : null)),
-    filtros, resultados);
+    el('div', { class: 'lista-cab' }, filtros, control.nodo), resultados);
 
   async function pintar() {
     montar(resultados, cargando());
@@ -67,24 +70,23 @@ export async function renderLista(cont, { perfil }) {
     if (e) { montar(resultados, mensajeError(textoError(e))); return; }
     if (data.zona_sin_asignar) { montar(resultados, el('div', { class: 'aviso ambar' }, el('b', {}, 'Tu zona aún no está asignada. '), 'Cuando el administrador la asigne verás aquí los clientes de tu zona. Para registrar una interacción usa el buscador de Interacción.')); return; }
     if (!data.filas.length) { montar(resultados, vacio('Sin resultados.')); return; }
-    const filas = data.filas.map((x) => {
-      const destino = x.id_crm ? `#/clientes/${encodeURIComponent(x.id_crm)}` : `#/clientes/p-${x.prospecto_id}`;
-      return el('tr', { class: 'clic', on: { click: () => { location.hash = destino; } } },
-        el('td', {}, x.id_crm || '—'),
-        el('th', { scope: 'row' }, el('a', { href: destino }, x.nombre)),
-        el('td', {}, subsegCorto(x.subsegmento)), el('td', {}, x.plaza || '—'), el('td', {}, x.edn || '—'),
-        el('td', { class: 'der' }, num(x.unidades)),
-        el('td', { class: 'der' }, x.potencial !== null && x.potencial !== undefined ? num(x.potencial) : 'sin datos'),
-        el('td', { class: 'der' }, x.participacion !== null && x.participacion !== undefined ? `${num(Math.round(100 * x.participacion))}%` : '—'),
-        el('td', {}, el('div', { class: 'fila', style: { gap: '4px' } }, situacion(x), x.credito_express ? chip('Crédito Express', 'ambar') : null,
-          x.con_saldo_vencido ? chip('Con saldo vencido', 'rojo') : null)));
-    });
+    const destino = (x) => (x.id_crm ? `#/clientes/${encodeURIComponent(x.id_crm)}` : `#/clientes/p-${x.prospecto_id}`);
+    const dato = (v, texto = num) => (v !== null && v !== undefined ? texto(v) : null);
     montar(resultados,
-      el('div', { class: 'tabla-caja' }, tabla([
-        { titulo: 'No. CRM', ancho: '8%' }, { titulo: 'Cliente', ancho: '24%' }, { titulo: 'Subsegmento', ancho: '10%' },
-        { titulo: 'Plaza', ancho: '11%' }, { titulo: 'EDN', ancho: '10%' }, { titulo: 'Parque', der: true, ancho: '6%' },
-        { titulo: 'Potencial llantas/mes', der: true, ancho: '8%' }, { titulo: 'Participación %', der: true, ancho: '7%' }, { titulo: 'Situación', ancho: '16%' }],
-      filas, { minAncho: 900 })),
+      lista({ control, filas: data.filas, minAncho: 900,
+        atributos: (x) => ({ class: 'clic', on: { click: () => { location.hash = destino(x); } } }),
+        columnas: [
+          { titulo: 'No. CRM', en: 'sub', celda: (x) => x.id_crm || '—', tarjeta: (x) => (x.id_crm ? `No. CRM ${x.id_crm}` : null) },
+          { titulo: 'Cliente', en: 'nombre', celda: (x) => el('a', { href: destino(x) }, x.nombre) },
+          { titulo: 'Subsegmento', en: 'sub', celda: (x) => subsegCorto(x.subsegmento) },
+          { titulo: 'Plaza', en: 'sub', celda: (x) => x.plaza || '—' },
+          { titulo: 'EDN', en: 'sub', celda: (x) => x.edn || '—' },
+          { titulo: 'Parque', en: 'cifra', der: true, celda: (x) => num(x.unidades) },
+          { titulo: 'Potencial llantas/mes', corto: 'Potencial/mes', en: 'cifra', der: true, celda: (x) => dato(x.potencial) || 'sin datos' },
+          { titulo: 'Participación %', corto: 'Participación', en: 'cifra', der: true, celda: (x) => dato(x.participacion, (v) => `${num(Math.round(100 * v))}%`) || '—' },
+          { titulo: 'Situación', en: 'estado', celda: (x) => el('div', { class: 'fila', style: { gap: '4px' } }, situacion(x),
+            x.credito_express ? chip('Crédito Express', 'ambar') : null, x.con_saldo_vencido ? chip('Con saldo vencido', 'rojo') : null) },
+        ] }),
       el('div', { class: 'paginador' },
         el('span', {}, `Página ${f.pagina + 1}`),
         el('button', { class: 'btn btn-chico', type: 'button', disabled: f.pagina === 0, on: { click: () => { f.pagina--; pintar(); } } }, 'Anterior'),

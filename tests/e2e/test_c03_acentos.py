@@ -85,7 +85,7 @@ def test_direccion_escritorio_sin_doble_codificacion(pagina, usuarios):
 
     _ir(pagina, "/#/clientes", "table", "Clientes")
     _ir(pagina, "/#/clientes/PRUEBA_1001", "text=PRUEBA_Transportes Uno", "Ficha")
-    t = _ir(pagina, "/#/incorporacion", ".columna", "Incorporaci\u00f3n")
+    t = _ir(pagina, "/#/incorporacion", ".lista, .vacio", "Incorporaci\u00f3n")
     assert "Incorporaci\u00f3n de clientes" in t
     t = _ir(pagina, "/#/negociaciones", "h1", "Negociaciones")
     assert "Operaciones en negociaci\u00f3n" in t

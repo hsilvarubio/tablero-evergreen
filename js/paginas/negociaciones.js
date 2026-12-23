@@ -1,6 +1,7 @@
 // Operaciones en negociación (C01-E7, mockup Negociaciones.dc.html, D-08).
 import { sb } from '../supabase.js';
-import { el, montar, chip, num, fecha, diasDesde, mesLargo, kpi, mensajeError, textoError, vacio, selector, tabla, debounce } from '../ui.js';
+import { el, montar, chip, num, fecha, diasDesde, mesLargo, kpi, mensajeError, textoError, vacio, selector, debounce } from '../ui.js';
+import { controlVista, lista } from '../lista.js';
 
 const ESTATUS = [['en_negociacion', 'En negociación'], ['cotizacion_enviada', 'Cotización enviada'], ['ganada', 'Ganada'], ['perdida', 'Perdida']];
 const EST_TXT = Object.fromEntries(ESTATUS);
@@ -25,7 +26,9 @@ export async function render(cont, { perfil }) {
   const ganadasMes = datos.filter((n) => n.estatus === 'ganada' && new Date(n.ultimo_movimiento).getMonth() === hoy.getMonth()
     && new Date(n.ultimo_movimiento).getFullYear() === hoy.getFullYear());
   const sinMov = abiertas.filter((n) => diasDesde(n.ultimo_movimiento) >= 5);
-  const tablaCaja = el('div', { class: 'tabla-caja' });
+  const tablaCaja = el('div');
+  const control = controlVista('negociaciones', 'Cómo ver las operaciones');
+  cont.classList.add('ancho-total');
 
   montar(cont,
     el('div', {}, el('h1', {}, 'Operaciones en negociación'),
@@ -37,11 +40,11 @@ export async function render(cont, { perfil }) {
         el('span', { class: ['kpi-v', sinMov.length && 'rojo'] }, num(sinMov.length)), el('span', { class: 'kpi-n' }, 'aparece en la agenda')),
       kpi(`Ganadas en ${mesLargo(hoy.getMonth() + 1)}`, num(ganadasMes.length), `${num(ganadasMes.reduce((s, n) => s + n.volumen_llantas, 0))} llantas`)),
     puedeCrear ? formularioAlta(perfil, resp.data, () => render(cont, { perfil })) : null,
-    el('div', { class: 'filtros' },
+    el('div', { class: 'lista-cab' }, el('div', { class: 'filtros', style: { flex: '1 1 300px' } },
       el('input', { type: 'search', 'aria-label': 'Buscar operación', placeholder: 'Buscar cliente, contacto o guía', value: f.texto, style: { flex: '1 1 260px' },
         on: { input: debounce((e) => { f.texto = e.target.value; pintar(); }, 250) } }),
       selector({ 'aria-label': 'Filtro', class: 'auto', on: { change: (e) => { f.filtro = e.target.value; pintar(); } } },
-        [{ valor: 'abiertas', texto: 'Abiertas' }, { valor: 'ganada', texto: 'Ganadas' }, { valor: 'perdida', texto: 'Perdidas' }, { valor: 'todas', texto: 'Todas' }], f.filtro)),
+        [{ valor: 'abiertas', texto: 'Abiertas' }, { valor: 'ganada', texto: 'Ganadas' }, { valor: 'perdida', texto: 'Perdidas' }, { valor: 'todas', texto: 'Todas' }], f.filtro)), control.nodo),
     tablaCaja);
 
   function pintar() {
@@ -49,28 +52,31 @@ export async function render(cont, { perfil }) {
     const filas = datos.filter((n) => (f.filtro === 'todas' || (f.filtro === 'abiertas' ? ABIERTAS.includes(n.estatus) : n.estatus === f.filtro))
       && (!t || [n.cliente_texto, n.contacto, n.guia, n.notas].some((x) => (x || '').toLowerCase().includes(t))));
     if (!filas.length) { montar(tablaCaja, vacio('Sin operaciones.')); return; }
-    montar(tablaCaja, tabla([{ titulo: 'Cliente', ancho: '22%' }, { titulo: 'Llantas', der: true, ancho: '8%' }, { titulo: 'Responsable', ancho: '11%' },
-      { titulo: 'Contacto', ancho: '13%' }, { titulo: 'Estatus', ancho: '14%' }, { titulo: 'Últ. movimiento', ancho: '11%' }, { titulo: 'Notas', ancho: '21%' }],
-    filas.map((n) => fila(n)), { minAncho: 900 }));
+    const quieta = (n) => ABIERTAS.includes(n.estatus) && diasDesde(n.ultimo_movimiento) >= 5;
+    montar(tablaCaja, lista({ control, filas, preparar: controles, minAncho: 900, columnas: [
+      { titulo: 'Cliente', en: 'nombre', celda: (n) => [n.id_crm ? el('a', { href: `#/clientes/${encodeURIComponent(n.id_crm)}` }, n.cliente_texto) : n.cliente_texto,
+        !n.id_crm && !n.prospecto_id ? el('div', { class: 'peq', style: { fontWeight: 400 } }, 'fuera de la lista objetivo') : null] },
+      { titulo: 'Llantas', en: 'cifra', der: true, celda: (n) => num(n.volumen_llantas) },
+      { titulo: 'Responsable', en: 'sub', celda: (n) => nombres[n.responsable_id] || '—' },
+      { titulo: 'Contacto', en: 'sub', celda: (n) => n.contacto || '—' },
+      { titulo: 'Estatus', en: 'estado', celda: (n, c) => c.est },
+      { titulo: 'Últ. movimiento', en: 'cifra', celda: (n) => el('span', { class: quieta(n) ? 'rojo' : null, style: quieta(n) ? { fontWeight: 600 } : null },
+        `${fecha(n.ultimo_movimiento)}${quieta(n) ? ` · ${diasDesde(n.ultimo_movimiento)} días` : ''}`) },
+      { titulo: 'Notas', en: 'accion', celda: (n, c) => c.notas }] }));
   }
 
-  function fila(n) {
-    const dias = diasDesde(n.ultimo_movimiento);
-    const editable = puedeEditar(n);
-    const est = editable ? selector({ 'aria-label': `Estatus de ${n.cliente_texto}`, class: 'auto' }, ESTATUS.map(([v, t]) => ({ valor: v, texto: t })), n.estatus) : chip(EST_TXT[n.estatus], EST_COLOR[n.estatus]);
-    const notas = editable ? el('input', { 'aria-label': `Notas de ${n.cliente_texto}`, value: n.notas || '' }) : (n.notas || '');
+  /** Controles de un renglón: se crean una vez, así lo escrito no se pierde al cambiar de vista. */
+  function controles(n) {
+    if (!puedeEditar(n)) return { est: chip(EST_TXT[n.estatus], EST_COLOR[n.estatus]), notas: n.notas || '' };
+    const est = selector({ 'aria-label': `Estatus de ${n.cliente_texto}`, class: 'auto' }, ESTATUS.map(([v, t]) => ({ valor: v, texto: t })), n.estatus);
+    const notas = el('input', { 'aria-label': `Notas de ${n.cliente_texto}`, value: n.notas || '' });
     const msg = el('div');
-    const guardar = editable ? el('button', { class: 'btn btn-chico', type: 'button', on: { click: async () => {
+    const guardar = el('button', { class: 'btn btn-chico', type: 'button', on: { click: async () => {
       const { error } = await sb.from('negociaciones').update({ estatus: est.value, notas: notas.value.trim() || null }).eq('id', n.id);
       if (error) { montar(msg, mensajeError(textoError(error))); return; }
       render(cont, { perfil });
-    } } }, 'Guardar') : null;
-    return el('tr', {},
-      el('th', { scope: 'row' }, n.cliente_texto, !n.id_crm && !n.prospecto_id ? el('div', { class: 'peq', style: { fontWeight: 400 } }, 'fuera de la lista objetivo') : null),
-      el('td', { class: 'der' }, num(n.volumen_llantas)), el('td', {}, nombres[n.responsable_id] || '—'), el('td', {}, n.contacto || '—'),
-      el('td', {}, est), el('td', { class: ABIERTAS.includes(n.estatus) && dias >= 5 ? 'rojo' : null, style: { fontWeight: ABIERTAS.includes(n.estatus) && dias >= 5 ? 600 : null } },
-        `${fecha(n.ultimo_movimiento)}${ABIERTAS.includes(n.estatus) && dias >= 5 ? ` · ${dias} días` : ''}`),
-      el('td', {}, el('div', { class: 'fila', style: { flexWrap: 'nowrap' } }, notas, guardar), msg));
+    } } }, 'Guardar');
+    return { est, notas: el('div', { style: { flex: 1 } }, el('div', { class: 'fila', style: { flexWrap: 'nowrap' } }, notas, guardar), msg) };
   }
   pintar();
 }

@@ -63,6 +63,34 @@ def limpiar(adm):
         _rest(adm, "DELETE", f"semanas_campo?usuario_id=in.({ids})", headers=h)
 
 
+def sembrar_listas(adm, usuarios) -> None:
+    """Renglones PRUEBA_ para las listas de Agenda, Incorporación y Negociaciones (los borra limpiar())."""
+    from datetime import date, datetime, timedelta, timezone
+
+    h, rep = {"Prefer": "return=minimal"}, {"Prefer": "return=representation"}
+    uid = {r: _rest(adm, "GET", "perfiles", params={"select": "id", "correo": f"eq.{usuarios[r]}"}).json()[0]["id"]
+           for r in ("edn", "puente")}
+    hace = lambda d: (datetime.now(timezone.utc) - timedelta(days=d)).isoformat()  # noqa: E731
+    ejecutiva = _rest(adm, "GET", "ejecutivas_negociacion?select=clave&limit=1").json()[0]["clave"]
+    casos = [("PRUEBA_L1 Transportes con un nombre bastante largo del Norte", {"etapa": "presentacion"}),
+             ("PRUEBA_L2 Cotizacion", {"etapa": "propuesta", "prop_estatus": "cotizacion_enviada", "prop_estatus_en": hace(10),
+                                       "fecha_etapa": hace(10), "proxima_accion": "Llamar a compras",
+                                       "proxima_fecha": date.today().isoformat()}),
+             ("PRUEBA_L3 Pausado", {"etapa": "presentacion", "estado": "pausado", "motivo_estado": "PRUEBA espera de presupuesto"})]
+    for nombre, exp in casos:
+        p = _rest(adm, "POST", "prospectos", headers=rep, json={"empresa": nombre, "ciudad": "PRUEBA Ciudad 1", "origen": "evergreen",
+                  "tipo": "Prospecto", "subsegmento_estimado": "GRANDES TRANSPORTISTAS", "unidades": 50, "zona": "PRUEBA_Z1"}).json()[0]
+        k = _rest(adm, "POST", "cuentas", headers=rep, json={"prospecto_id": p["id"], "nombre": nombre, "zona": "PRUEBA_Z1",
+                  "subsegmento": "GRANDES TRANSPORTISTAS", "edn_id": uid["edn"], "ciudad": "PRUEBA Ciudad 1"}).json()[0]
+        _rest(adm, "POST", "expedientes", headers=h, json={"cuenta_id": k["id"], "edn_id": uid["edn"], "responsable_id": uid["puente"],
+              "primer_contacto_en": (date.today() - timedelta(days=20)).isoformat(), **exp})
+        _rest(adm, "POST", "tripartitas", headers=h, json={"cuenta_id": k["id"], "fecha": (date.today() - timedelta(days=1)).isoformat(),
+              "edn_id": uid["edn"], "ejecutiva": ejecutiva})
+        _rest(adm, "POST", "negociaciones", headers=h, json={"cuenta_id": k["id"], "cliente_texto": nombre, "volumen_llantas": 40,
+              "responsable_id": uid["puente"], "contacto": "PRUEBA Lic. Compras", "estatus": "en_negociacion",
+              "ultimo_movimiento": hace(9), "notas": "PRUEBA nota"})
+
+
 def entrar(page, base_url, correo, esperar_app=True):
     page.goto(base_url + "/")
     page.fill("#correo", correo)

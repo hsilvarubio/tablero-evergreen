@@ -1,6 +1,7 @@
 // Kanban de incorporación (C01-E6 §1, mockup Incorporacion.dc.html).
 import { sb } from '../supabase.js';
-import { el, montar, chip, num, barraProgreso, diasTexto, subsegCorto, mensajeError, textoError, cargando, selector, hoyISO, fecha } from '../ui.js';
+import { el, montar, chip, num, barraProgreso, diasTexto, subsegCorto, mensajeError, textoError, cargando, vacio, selector, hoyISO, fecha } from '../ui.js';
+import { controlVista, lista } from '../lista.js';
 
 // D-56: estatus del formato de Comercial, en este orden (la etapa interna no cambia).
 export const COLUMNAS = [
@@ -58,13 +59,15 @@ export async function render(cont) {
     selector({ 'aria-label': 'Subsegmento', class: 'auto', on: { change: cambiar('subsegmento') } }, [{ valor: '', texto: 'Subsegmento: todos' }, ...(fil.subsegmentos || []).map((s) => ({ valor: s.subsegmento, texto: s.corto }))], f.subsegmento),
     selector({ 'aria-label': 'Estado', class: 'auto', on: { change: cambiar('estado') } }, [{ valor: '', texto: 'Estado: Todos' }, { valor: 'activo', texto: 'Solo activos' }, { valor: 'pausado', texto: 'Pausados' }, { valor: 'perdido', texto: 'Cte. Sin Interés' }], f.estado));
   const kpis = el('div', { class: 'kpis' });
-  const tablero = el('div', { class: 'kanban-caja' });
+  const tablero = el('div');
+  const control = controlVista('incorporacion', 'Cómo ver la incorporación');
+  cont.classList.add('ancho-total');
   montar(cont,
     el('div', { class: 'encabezado' },
       el('div', {}, el('h1', {}, 'Incorporación de clientes'),
         el('div', { class: 'sub' }, 'El EDN abre la puerta; Héctor Real lleva al cliente hasta la venta consistente')),
       filtros),
-    kpis, tablero,
+    kpis, el('div', { class: 'lista-cab' }, el('h2', {}, 'Expedientes'), control.nodo), tablero,
     el('div', { class: 'peq' }, 'Las tarjetas dicen qué falta para avanzar. Los pausados se quedan en su columna marcados como Pausado.'));
 
   async function pintar() {
@@ -84,18 +87,38 @@ export async function render(cont) {
           el('span', { class: 'kpi-v' }, e.dias_promedio === null ? '—' : num(e.dias_promedio, 1)), el('span', { class: 'kpi-n' }, etapaLenta)));
     }
     const filas = data.filter((t) => (!f.zona || t.zona === f.zona) && (!f.edn || t.edn_id === f.edn) && (!f.subsegmento || t.subsegmento === f.subsegmento));
-    montar(tablero, el('div', { class: 'kanban' }, COLUMNAS.map(([estatus, titulo]) => {
-      const col = filas.filter((t) => t.estatus === estatus);
-      return el('section', { class: ['columna', estatus === 'nuevo' && 'por-tomar'], 'aria-label': titulo, dataset: { estatus } },
-        el('h2', { class: 'columna-cab' }, titulo, el('span', {}, String(col.length))),
-        col.map((t) => el('a', { class: 'ficha', href: `#/expediente/${t.id}` },
-          el('b', {}, t.nombre), `${subsegCorto(t.subsegmento)} · ${t.edn || 'sin EDN'}`, el('br'),
-          t.estado === 'pausado' ? [chip('Pausado', 'rojo'), ' '] : null,
-          t.estado === 'perdido' ? null : estadoTarjeta(t),
-          t.proxima_accion ? [el('br'), el('span', { class: 'sub' }, `Próxima acción: ${t.proxima_accion}${t.proxima_fecha ? ` · ${fecha(t.proxima_fecha)}` : ''}`)] : null,
-          t.credito && ['propuesta', 'conexion_ca'].includes(t.etapa) ? [el('br'), el('span', { class: 'sub' }, `Crédito: ${CREDITO_TXT[t.credito]}`)] : null,
-          t.estado !== 'activo' && t.motivo_estado ? [el('br'), el('span', { class: 'sub' }, t.motivo_estado)] : null)));
-    })));
+    if (!filas.length) { montar(tablero, vacio('Sin expedientes con estos filtros.')); return; }
+    const orden = Object.fromEntries(COLUMNAS.map(([e], i) => [e, i]));
+    montar(tablero, lista({ control, tarjetas: kanban, filas: [...filas].sort((a, b) => orden[a.estatus] - orden[b.estatus]), minAncho: 1000, columnas: [
+      { titulo: 'Cliente', en: 'nombre', celda: (t) => el('a', { href: `#/expediente/${t.id}` }, t.nombre) },
+      { titulo: 'Estatus', en: 'estado', celda: (t) => ESTATUS_TXT[t.estatus] },
+      { titulo: 'Subsegmento', en: 'sub', celda: (t) => subsegCorto(t.subsegmento) },
+      { titulo: 'Zona', en: 'sub', celda: (t) => t.zona || '—' },
+      { titulo: 'EDN', en: 'sub', celda: (t) => t.edn || 'sin EDN' },
+      { titulo: 'Días en la etapa', en: 'cifra', der: true, celda: (t) => num(t.dias_etapa) },
+      { titulo: 'Situación', en: 'estado', celda: situacionTarjeta },
+      { titulo: 'Próxima acción', en: 'sub', celda: (t) => (t.proxima_accion ? `${t.proxima_accion}${t.proxima_fecha ? ` · ${fecha(t.proxima_fecha)}` : ''}` : '—') }] }));
   }
   await pintar();
+}
+
+/** Qué falta o por qué está detenido: lo mismo que dice la tarjeta del kanban. */
+function situacionTarjeta(t) {
+  return el('div', { class: 'fila', style: { gap: '4px' } },
+    t.estado === 'pausado' ? chip('Pausado', 'rojo') : null,
+    t.estado === 'perdido' ? null : estadoTarjeta(t),
+    t.credito && ['propuesta', 'conexion_ca'].includes(t.etapa) ? el('span', { class: 'sub' }, `Crédito: ${CREDITO_TXT[t.credito]}`) : null,
+    t.estado !== 'activo' && t.motivo_estado ? el('span', { class: 'sub' }, t.motivo_estado) : null);
+}
+
+/** Vista "Tarjetas": columnas por estatus en pantalla ancha; en celular, una debajo de otra y sin las vacías. */
+function kanban(filas) {
+  return el('div', { class: 'kanban-caja' }, el('div', { class: 'kanban' }, COLUMNAS.map(([estatus, titulo]) => {
+    const col = filas.filter((t) => t.estatus === estatus);
+    return el('section', { class: ['columna', estatus === 'nuevo' && 'por-tomar', !col.length && 'sin-fichas'], 'aria-label': titulo, dataset: { estatus } },
+      el('h2', { class: 'columna-cab' }, titulo, el('span', {}, String(col.length))),
+      col.map((t) => el('a', { class: 'ficha', href: `#/expediente/${t.id}` },
+        el('b', {}, t.nombre), el('div', {}, `${subsegCorto(t.subsegmento)} · ${t.edn || 'sin EDN'}`), situacionTarjeta(t),
+        t.proxima_accion ? el('div', { class: 'sub' }, `Próxima acción: ${t.proxima_accion}${t.proxima_fecha ? ` · ${fecha(t.proxima_fecha)}` : ''}`) : null)));
+  })));
 }
