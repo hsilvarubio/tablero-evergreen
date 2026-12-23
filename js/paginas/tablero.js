@@ -302,9 +302,25 @@ function nivelPilar(d) {
       p.base_provisional ? el('div', { class: 'peq ambar', style: { fontWeight: 600 } },
         `Base provisional (meses disponibles: ${(p.base_meses || '').split(',').filter(Boolean).map((m) => { const [a, mm] = m.split('-').map(Number); return `${mesCorto(mm)} ${a}`; }).join(', ') || 'ninguno'})`) : null),
     el('div', { class: 'fuentes' }, fuentes.map((x) => tarjetaFuente(x, d))),
+    otrosFuentes(p.otros, d),
     el('div', { class: 'dos-col' },
       el('div', { class: 'principal' }, tablaSubsegmentos({ ...d, subsegmentos: p.subsegmentos, kpi: k })),
       el('div', { class: 'lateral' }, embudo(p.embudo || {}), mezclaTarjeta(p.mezcla))));
+}
+
+/** D-82: lo que no es F1, F2 ni F3; las cuentas nuevas de F2 sin crédito a un EDN van etiquetadas, con su lista. */
+function otrosFuentes(o, d) {
+  if (!o) return null;
+  const s = o.sin_edn || {};
+  const texto = `${num(s.cuentas)} ${s.cuentas === 1 ? 'cuenta' : 'cuentas'} · ${num(s.piezas)} piezas`;
+  // La lista es de toda la empresa: solo se liga sin filtro de lugar y a los roles que la pueden abrir.
+  const ligable = d.desglose_visible && d.total?.meta_aplica;
+  return el('section', { class: 'tarjeta gris', id: 'otros-fuentes', 'aria-label': 'Otros' },
+    el('div', { class: 'col', style: { gap: '6px', fontSize: '13px' } },
+      el('div', {}, el('b', {}, 'Otros: '), `${num(o.piezas)} piezas · cuentan en el total, sin meta propia`),
+      o.aplica ? el('div', {}, el('b', {}, 'Cuentas nuevas sin EDN: '),
+        ligable ? ligaCuentas(texto, { anio: d.anio, mes: d.mes, fuente: 'F2', lista: 'sin_edn' }, `Cuentas nuevas sin EDN: ${texto}. Ver cuáles son y por qué`) : texto,
+        el('div', { class: 'peq' }, `Compraron por primera vez o regresaron, pero no le cuentan a un EDN. Desde ${mesCorto(Number(o.desde.slice(5, 7)))} ${o.desde.slice(0, 4)}, F2 solo suma cuentas con crédito a un EDN.`)) : null));
 }
 
 function tarjetaFuente(x, d) {
@@ -453,7 +469,7 @@ function embudo(e) {
     meta ? barraProgreso(v, meta, roja) : null);
   return el('section', { class: 'tarjeta', 'aria-labelledby': 'emb-t' },
     el('h2', { id: 'emb-t' }, 'Embudo de cuentas nuevas'),
-    el('div', { class: 'peq' }, 'Solo cuentas que no son base (F2 y nuevas de F3).'),
+    el('div', { class: 'peq' }, 'Solo cuentas que no son base (F2 y nuevas de F3). Desde dic 2026, las ganadas de F2 necesitan crédito a un EDN.'),
     el('div', { class: 'col', style: { fontSize: '13px', gap: '10px' } },
       fila('Prospectos con interacción', e.con_interaccion, 500),
       fila('Llegaron a propuesta', e.propuesta, 400),

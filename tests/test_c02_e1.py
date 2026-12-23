@@ -140,6 +140,8 @@ def fuentes(tx):
     return cn, ids, rin
 
 
+# Clasificación de D-45 (v_ventas_fuente_d45). La final (v_ventas_fuente) manda a OTROS lo de F2 sin crédito a un EDN
+# desde dic 2026 (D-82): aquí nadie tiene crédito.
 ESPERADO_FUENTE = {
     "base_oriente": "F3", "nueva_guadalajara": "F3",
     "base_norte": "F1", "base_otro_seg_oriente": "F1", "base_pequeno": "F1",
@@ -148,27 +150,33 @@ ESPERADO_FUENTE = {
 }
 
 
-def test_clasificacion_por_fuente(fuentes):
+@pytest.mark.parametrize("vista,esperado", [
+    ("v_ventas_fuente_d45", ESPERADO_FUENTE),
+    ("v_ventas_fuente", {k: "OTROS" if v == "F2" else v for k, v in ESPERADO_FUENTE.items()}),
+])
+def test_clasificacion_por_fuente(fuentes, vista, esperado):
     cn, ids, _ = fuentes
-    por_id = {r[0]: r[1] for r in todos(cn, "select id, fuente from public.v_ventas_fuente where id = any(%s)",
+    por_id = {r[0]: r[1] for r in todos(cn, f"select id, fuente from public.{vista} where id = any(%s)",
                                         (list(ids.values()),))}
     obtenido = {k: por_id.get(v) for k, v in ids.items()}
-    assert obtenido == ESPERADO_FUENTE
+    assert obtenido == esperado
 
 
-def test_cada_renglon_en_una_sola_fuente_y_suma(fuentes):
+@pytest.mark.parametrize("vista,f2", [("v_ventas_fuente_d45", 23 + 29 + 31 + 37), ("v_ventas_fuente", 0)])
+def test_cada_renglon_en_una_sola_fuente_y_suma(fuentes, vista, f2):
     cn, ids, rin = fuentes
-    filas = todos(cn, "select id, count(*) from public.v_ventas_fuente where idcliente like 'PRUEBA_SQL_%%' "
+    filas = todos(cn, f"select id, count(*) from public.{vista} where idcliente like 'PRUEBA_SQL_%%' "
                       "group by id")
     assert len(filas) == len(ids) and all(n == 1 for _, n in filas)
-    assert uno(cn, "select count(*) from public.v_ventas_fuente where id = %s", (rin,)) == 0  # Rin no es LC
-    suma = dict(todos(cn, "select fuente, sum(unidades) from public.v_ventas_fuente "
+    assert uno(cn, f"select count(*) from public.{vista} where id = %s", (rin,)) == 0  # Rin no es LC
+    suma = dict(todos(cn, f"select fuente, sum(unidades) from public.{vista} "
                           "where idcliente like 'PRUEBA_SQL_%%' group by fuente"))
     total_lc = uno(cn, "select sum(unidades) from public.ventas where idcliente like 'PRUEBA_SQL_%%' "
                        "and linea_negocio = 'LlantaCamion'")
     assert sum(suma.values()) == total_lc
     assert float(suma["F3"]) == 7 + 11 and float(suma["F1"]) == 13 + 17 + 19
-    assert float(suma["F2"]) == 23 + 29 + 31 + 37 and float(suma["OTROS"]) == 41 + 43 + 47 + 53
+    assert float(suma.get("F2", 0)) == f2
+    assert float(suma["OTROS"]) == 41 + 43 + 47 + 53 + (23 + 29 + 31 + 37 - f2)   # D-82: lo que sale de F2 cae en OTROS
 
 
 def test_vista_no_duplica_renglones_toda_la_tabla(tx):
@@ -197,12 +205,15 @@ def test_controles_fuentes_solo_admin(tx):
         assert como_uno(cn, u[r], "select public.controles_fuentes()") is None, r
 
 
-def test_vista_respeta_zona_del_edn(fuentes):
+def test_vista_cerrada_y_ventas_respeta_zona_del_edn(fuentes):
+    """C-04: la vista ya no se lee desde la app (solo funciones y service_role). La zona se sigue cuidando en ventas."""
     cn, _, _ = fuentes
     venta(cn, "PRUEBA_SQL_ZONA1", "2026-12-11", 3, zona=Z1)
     venta(cn, "PRUEBA_SQL_ZONA2", "2026-12-11", 5, sucursal=SUC2, zona=Z2)
     edn = crear_usuario(cn, "edn", zona=Z1)
-    filas = como_todos(cn, edn, "select idcliente, fuente, mezcla from public.v_ventas_fuente "
+    for r in (edn, crear_usuario(cn, "admin")):
+        falla(cn, r, "select idcliente from public.v_ventas_fuente limit 1", exc=INSUF)
+    filas = como_todos(cn, edn, "select idcliente from public.ventas "
                                 "where idcliente in ('PRUEBA_SQL_ZONA1', 'PRUEBA_SQL_ZONA2')")
     assert [f[0] for f in filas] == ["PRUEBA_SQL_ZONA1"]
 
@@ -441,7 +452,7 @@ def test_rls_activado_en_tablas_nuevas(tx):
     assert filas == {t: True for t in TABLAS_NUEVAS}
 
 
-@pytest.mark.parametrize("tabla", TABLAS_NUEVAS + ["v_ventas_fuente"])
+@pytest.mark.parametrize("tabla", TABLAS_NUEVAS + ["v_ventas_fuente", "v_ventas_fuente_d45"])
 def test_anon_sin_privilegios(tx, tabla):
     cn = tx
     for p in ("select", "insert", "update", "delete"):

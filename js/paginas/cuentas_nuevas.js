@@ -4,7 +4,13 @@ import { sb } from '../supabase.js';
 import { el, montar, chip, num, fecha, vacio, cargando, mensajeError, textoError, tabla, selector, mesLargo, subsegCorto } from '../ui.js';
 
 const TIPO = { nueva: 'Nueva', recuperable: 'Recuperable', no_cuenta: 'No cuenta' };
-const LISTAS = [['cuentan', 'Cuentan'], ['no_cuentan', 'No cuentan'], ['todas', 'Todas']];
+const LISTAS = [['cuentan', 'Cuentan'], ['sin_edn', 'Sin EDN'], ['no_cuentan', 'No cuentan'], ['todas', 'Todas']];
+const VACIO = {
+  cuentan: 'Ninguna cuenta nueva o recuperable cuenta en este mes. Revisa la lista "Sin EDN".',
+  sin_edn: 'No hay cuentas nuevas sin EDN en este mes.',
+  no_cuentan: 'No hay clientes que compraron y no cuentan.',
+  todas: 'Ningún cliente nuevo o recuperable compró en este mes.',
+};
 const angosta = () => window.matchMedia('(max-width: 640px)').matches;
 
 /** Liga a la lista de un mes. q: {anio, mes, fuente?, edn?, lista?}. */
@@ -27,7 +33,8 @@ export async function render(cont, { query }) {
   let turno = 0;
   async function pintar() {
     const mio = ++turno;
-    montar(pestanas, LISTAS.map(([v, t]) => el('button', {
+    // F3 no exige crédito a un EDN (D-83): ahí la lista "Sin EDN" no existe.
+    montar(pestanas, LISTAS.filter(([v]) => v !== 'sin_edn' || f.fuente !== 'F3').map(([v, t]) => el('button', {
       type: 'button', role: 'tab', class: 'pestana', 'aria-selected': f.lista === v ? 'true' : 'false',
       id: f.lista === v ? 'cn-tab-activa' : null,
       'aria-controls': 'cn-panel', on: { click: () => { f.lista = v; f.credito = ''; pintar(); } },
@@ -40,25 +47,29 @@ export async function render(cont, { query }) {
       d.edn ? (d.credito ? `las que le cuentan a ${d.edn}` : `asignadas a ${d.edn}`) : null].filter(Boolean).join(' · ');
     const filas = d.filas || [];
     if (!filas.length) {
-      montar(caja, vacio(f.lista === 'cuentan' ? 'Ninguna cuenta nueva o recuperable en este mes.' : 'No hay clientes que compraron y no cuentan.'));
+      montar(caja, vacio(f.lista === 'cuentan' && f.fuente === 'F3' ? 'Ninguna cuenta nueva o recuperable cuenta en este mes.' : VACIO[f.lista] || VACIO.todas));
       return;
     }
     const nCuentaEdn = filas.filter((x) => x.cuenta_edn).length;
     const nota = d.edn ? el('p', { class: 'peq' }, 'Las piezas de Desempeño por EDN incluyen también las compras de este mes de cuentas que le contaron en meses anteriores.') : null;
     const si = filas.filter((x) => x.cuenta_empresa);
-    const no = filas.length - si.length;
+    const sin = filas.filter((x) => x.sin_edn);
+    const no = filas.length - si.length - sin.length;
+    const suma = (l) => num(l.reduce((s, x) => s + Number(x.piezas || 0), 0));
     const resumen = [
       si.length ? `${num(si.length)} ${si.length === 1 ? 'cuenta' : 'cuentan'} · ${num(si.filter((x) => x.tipo === 'nueva').length)} nuevas · ${num(si.filter((x) => x.tipo === 'recuperable').length)} recuperables · ${num(nCuentaEdn)} le cuentan a un EDN` : null,
+      sin.length ? `${num(sin.length)} sin EDN · ${suma(sin)} piezas que suman en Otros` : null,
       no ? `${num(no)} ${no === 1 ? 'compró' : 'compraron'} en el mes y no ${no === 1 ? 'cuenta' : 'cuentan'} como cuenta nueva` : null,
     ].filter(Boolean).join(' · ');
     // El tipo (nueva/recuperable) en verde/azul solo si cuenta; si no, en gris.
-    const chipTipo = (x) => chip(TIPO[x.tipo] || x.tipo, !x.cuenta_empresa ? 'gris' : x.tipo === 'recuperable' ? 'azul' : 'verde');
+    const chipTipo = (x) => chip(TIPO[x.tipo] || x.tipo, !x.cuenta_empresa && !x.sin_edn ? 'gris' : x.tipo === 'recuperable' ? 'azul' : 'verde');
     const cols = [{ titulo: 'Cliente', ancho: '18%' }, { titulo: 'Tipo' }, { titulo: 'Subsegmento' }, { titulo: 'Sucursal de la venta' },
       { titulo: 'EDN asignado' }, { titulo: 'Piezas', der: true }, { titulo: '1ª compra del mes' }, { titulo: 'Última compra previa' },
       { titulo: 'Parque', der: true }, { titulo: '¿Cuenta? ¿Para qué EDN?', ancho: '22%' }];
     const credito = (x) => (x.cuenta_empresa
       ? (x.cuenta_edn ? [chip('Le cuenta al EDN', 'verde'), ` interacción ${fecha(x.interaccion.fecha)} · ${x.interaccion.quien || ''}`] : [chip('No le cuenta a un EDN', 'gris'), ` ${x.motivo_edn || ''}`])
-      : [chip('No cuenta', 'gris'), ` ${x.motivo || ''}`]);
+      : x.sin_edn ? [chip('Sin EDN: suma en Otros', 'ambar'), ` ${x.motivo_edn || ''}`]
+        : [chip('No cuenta', 'gris'), ` ${x.motivo || ''}`]);
     if (angosta()) {
       // Celular (EDN, 390 px): una tarjeta por cliente.
       montar(caja, el('p', { class: 'peq', role: 'status' }, resumen), nota,

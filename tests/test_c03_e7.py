@@ -264,6 +264,10 @@ def test_mes_abierto_compara_mismos_dias_habiles(comparacion):
     assert t["anio_anterior"]["clientes"] == 1     # L1
     assert r["pilar"]["anterior"]["clientes"] == 2
     f2 = {f["fuente"]: f for f in r["pilar"]["fuentes"]}["F2"]
+    # D-82: D1 y D2 no tienen crédito a un EDN, así que en dic 2026 no son de F2; nov y dic 2025 no cambian.
+    assert f2["clientes"] == 0 and f2["clientes_ant"] == 2 and f2["clientes_ly"] == 1
+    cn.execute("update public.configuracion set valor = '2027-01' where clave = 'f2_solo_edn_desde'")
+    f2 = {f["fuente"]: f for f in _tablero(cn, u["edn"], {"anio": 2026, "mes": 12})["pilar"]["fuentes"]}["F2"]
     assert f2["clientes"] == 2 and f2["clientes_ant"] == 2 and f2["clientes_ly"] == 1
 
 
