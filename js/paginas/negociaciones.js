@@ -62,7 +62,7 @@ export async function render(cont, { perfil }) {
       { titulo: 'Estatus', en: 'estado', celda: (n, c) => c.est },
       { titulo: 'Últ. movimiento', en: 'cifra', celda: (n) => el('span', { class: quieta(n) ? 'rojo' : null, style: quieta(n) ? { fontWeight: 600 } : null },
         `${fecha(n.ultimo_movimiento)}${quieta(n) ? ` · ${diasDesde(n.ultimo_movimiento)} días` : ''}`) },
-      { titulo: 'Notas', en: 'accion', celda: (n, c) => c.notas }] }));
+      { titulo: 'Notas', ancho: '28%', en: 'accion', celda: (n, c) => c.notas }] }));
   }
 
   /** Controles de un renglón: se crean una vez, así lo escrito no se pierde al cambiar de vista. */

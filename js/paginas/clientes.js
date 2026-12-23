@@ -7,7 +7,7 @@ import {
 } from '../ui.js';
 
 import { ETAPA_TXT } from './incorporacion.js';  // D-56: lenguaje de Comercial
-import { tarjetaDatosCrm, tarjetaContactos } from './edicion.js';
+import { tarjetaDatosCrm, tarjetaContactos, leerInactivas, sinEdn } from './edicion.js';
 import { controlVista, lista } from '../lista.js';
 const CREDITO_TXT = { no_aplica_contado: 'No aplica (contado)', documentos_solicitados: 'Documentos solicitados', documentos_completos: 'Documentos completos', documentacion_entregada_cartera: 'Documentación entregada a Cartera', en_revision: 'En revisión', autorizado: 'Autorizado', rechazado: 'Rechazado' };
 const TIPO_TXT = { presencial: 'Presencial', whatsapp: 'WhatsApp', llamada: 'Llamada', reunion_linea: 'Reunión en línea' };
@@ -103,6 +103,7 @@ export async function renderFicha(cont, { perfil, params }) {
     ? { p_id_crm: null, p_prospecto: params.id.slice(2) } : { p_id_crm: params.id, p_prospecto: null });
   if (error) throw error;
   if (!d) { montar(cont, el('a', { href: '#/clientes' }, '← Clientes'), vacio('No encontramos este cliente.')); return; }
+  if (d.abreviacion && !d.edn_abreviacion) d.inactivas = await leerInactivas();
   const margen = ROLES_MARGEN.includes(perfil.rol);
   const c12 = d.compra_12m;
   const q = new URLSearchParams(d.id_crm ? { id_crm: d.id_crm } : { prospecto: d.prospecto_id });
@@ -124,7 +125,8 @@ export async function renderFicha(cont, { perfil, params }) {
               d.zona ? chip(`Zona ${d.zona}`) : chip('Sin zona'),
               d.con_saldo_vencido ? chip('Con saldo vencido', 'rojo') : null, chipNoViene(d))),
           el('div', { class: 'rejilla-2', style: { fontSize: '13px' } },
-            dato('EDN asignado', d.edn),
+            d.id_crm ? dato('EDN asignado (Abreviacion)', d.abreviacion ? `${d.edn_abreviacion || sinEdn(d.abreviacion, d.inactivas)} (${d.abreviacion})` : 'Sin Abreviacion')
+              : dato('EDN de la zona', d.edn),
             dato('Crédito', d.expediente?.credito ? CREDITO_TXT[d.expediente.credito] : null),
             dato('Expediente', d.expediente ? null : 'Sin expediente'),
             dato('Negociación', d.negociacion ? `${NEG_TXT[d.negociacion.estatus] || d.negociacion.estatus} · ${num(d.negociacion.volumen_llantas)} llantas` : 'Sin negociación'),

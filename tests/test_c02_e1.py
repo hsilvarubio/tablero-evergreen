@@ -400,12 +400,13 @@ def test_controles_reales_noviembre(tx):
     assert float(m["pilar"]) == 2976
 
 
-def test_controles_reales_diciembre_al_19(tx):
-    # VENTAS_2026_12.xlsx (al 19) reemplazó al CSV al 16 (pedido del Orquestador, 21 dic 2026).
+def test_controles_reales_diciembre(tx):
+    # Diciembre sigue abierto: se compara contra lo que haya cargado, no contra una fecha fija (C04-E5).
     m = _control(tx, 2026, 12)
-    assert str(m["max_fecha"]) == "2026-12-19"
-    assert float(m["total"]) == 4019
-    assert float(m["pilar"]) == 2485
+    al, total, pilar = todos(tx, "select max(v.fecha)::text, sum(v.unidades)::float8, coalesce(sum(v.unidades) filter (where v.segmento = 'TYCMORS' "
+                      "and s.cuenta_meta), 0)::float8 from public.ventas v left join public.subsegmentos s on s.subsegmento = v.subsegmento "
+                      "where v.anio = 2026 and v.mes = 12 and v.linea_negocio = 'LlantaCamion'")[0]
+    assert (str(m["max_fecha"]), float(m["total"]), float(m["pilar"])) == (al, total, pilar)
 
 
 # ================================================================ 6. potencial y participación (D-50, T-15)
@@ -718,4 +719,5 @@ def test_leer_regiones(tmp_path):
     assert filas == [
         {"sucursal": "PRUEBA_SUC_A", "region": "ORIENTE", "zona": "PRUEBA_ZONA_A", "plaza": "PRUEBA_PLAZA_A"},
         {"sucursal": "PRUEBA_SUC_B", "region": "GUADALAJARA", "zona": "PRUEBA_ZONA_B", "plaza": "PRUEBA_SUC_B"},
+        {"sucursal": "LOPEZ MATEOS", "region": "LLYASA", "zona": "ZONA BAJIO", "plaza": "PLAZA CELAYA"},  # D-70: la agrega el cargador
     ]

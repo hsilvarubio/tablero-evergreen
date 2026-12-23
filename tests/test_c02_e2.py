@@ -65,17 +65,26 @@ def usuarios(tx):
 
 
 # ================================================================ 1. controles con datos reales (D-39, D-40, D-41, D-44)
-def test_control_real_diciembre_al_19(usuarios):
+def test_control_real_diciembre(usuarios):
+    """Contra lo que haya cargado, sin fecha fija (C04-E5)."""
     cn, u = usuarios
     _hay_diciembre_real(cn)
     r = _tablero(cn, u["direccion"])
-    assert r["datos_al"] == "2026-12-19"
-    assert (r["anio"], r["mes"]) == (2026, 12)
-    assert r["dia_habil"] == 17 and r["dias_habiles"] == 25  # 1-19 dic menos los domingos 6 y 13
+    al, total, _ = todos(cn, "select max(v.fecha)::text, sum(v.unidades)::float8, coalesce(sum(v.unidades) filter (where v.segmento = 'TYCMORS' "
+                      "and s.cuenta_meta), 0)::float8 from public.ventas v left join public.subsegmentos s on s.subsegmento = v.subsegmento "
+                      "where v.anio = 2026 and v.mes = 12 and v.linea_negocio = 'LlantaCamion'")[0]
+    if uno(cn, "select max(fecha)::text from public.ventas") != uno(
+            cn, "select max(fecha)::text from public.ventas where anio = 2026 and mes = 12"):
+        pytest.skip("Diciembre 2026 ya no es el último mes cargado")
+    dia = dt.date.fromisoformat(r["datos_al"])
+    assert r["datos_al"] >= al and (r["anio"], r["mes"]) == (2026, 12)
+    inhabiles = {f for (f,) in todos(cn, "select fecha from public.dias_inhabiles")}
+    habiles = [d for d in (dt.date(2026, 12, n) for n in range(1, 32)) if d.isoweekday() != 7 and d not in inhabiles]
+    assert r["dias_habiles"] == len(habiles) and r["dia_habil"] == sum(d <= dia for d in habiles)
     t = r["total"]
     assert t["meta_mes"] == 7000 and t["meta_aplica"] is True
-    assert float(t["kpi"]["llantas"]) == 4019
-    assert float(t["kpi"]["cierre"]) == 5910 == round(4019 / 17 * 25)
+    assert float(t["kpi"]["llantas"]) == total
+    assert abs(float(t["kpi"]["cierre"]) - total / r["dia_habil"] * r["dias_habiles"]) <= 0.5  # entero más cercano
 
 
 def test_suma_fuentes_mas_otros_igual_total(usuarios):

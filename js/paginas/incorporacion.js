@@ -89,7 +89,7 @@ export async function render(cont) {
     const filas = data.filter((t) => (!f.zona || t.zona === f.zona) && (!f.edn || t.edn_id === f.edn) && (!f.subsegmento || t.subsegmento === f.subsegmento));
     if (!filas.length) { montar(tablero, vacio('Sin expedientes con estos filtros.')); return; }
     const orden = Object.fromEntries(COLUMNAS.map(([e], i) => [e, i]));
-    montar(tablero, lista({ control, tarjetas: kanban, filas: [...filas].sort((a, b) => orden[a.estatus] - orden[b.estatus]), minAncho: 1000, columnas: [
+    montar(tablero, lista({ control, tarjetas: kanban, filas: [...filas].sort((a, b) => orden[a.estatus] - orden[b.estatus]), minAncho: 960, columnas: [
       { titulo: 'Cliente', en: 'nombre', celda: (t) => el('a', { href: `#/expediente/${t.id}` }, t.nombre) },
       { titulo: 'Estatus', en: 'estado', celda: (t) => ESTATUS_TXT[t.estatus] },
       { titulo: 'Subsegmento', en: 'sub', celda: (t) => subsegCorto(t.subsegmento) },

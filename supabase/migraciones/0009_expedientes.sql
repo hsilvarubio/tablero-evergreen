@@ -290,6 +290,9 @@ begin
 end $$;
 
 -- Kanban (E6 §1): tarjetas con lo que falta; filtrado por RLS del que llama (security invoker).
+-- 0015 le agrega columnas: sin quitarla antes, reaplicar este archivo falla (C04-E5).
+-- Si se vuelve a pegar solo este archivo, hay que correr después 0015 y 0027: aquí queda la versión de C-01.
+drop function if exists public.kanban_expedientes(public.estado_expediente);
 create or replace function public.kanban_expedientes(p_estado public.estado_expediente default 'activo')
 returns table (
   id uuid, etapa public.etapa_expediente, estado public.estado_expediente, motivo_estado text,

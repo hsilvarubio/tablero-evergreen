@@ -336,7 +336,7 @@ function tarjetaFuente(x, d) {
     on: { click: () => { vista = v; tabs.forEach((b, i) => b.setAttribute('aria-selected', String(['mes', 'anio'][i] === v))); pintarG(); } },
   }, v === 'mes' ? 'Mes' : 'Año'));
   function pintarG() {
-    montar(cuerpo, vista === 'mes' ? graficaMes(x, d) : graficaAnio(x));
+    montar(cuerpo, vista === 'mes' ? graficaMes(x, d) : graficaAnio(x, d));
     panel.setAttribute('aria-labelledby', `${id}-${vista}`);
   }
   pintarG();
@@ -399,8 +399,12 @@ function graficaMes(x, d) {
 }
 
 /** Año: piezas por mes contra la meta de cada mes. */
-function graficaAnio(x) {
-  const meses = (x.meses || []);
+function graficaAnio(x, d) {
+  // Desde D-82, un mes ya cargado sin cuentas con crédito a un EDN es un 0 real, no un mes sin datos.
+  const cargado = (m) => (d.pilar?.fuentes || []).some((f) => (f.meses || []).some((k) => k.anio === m.anio && k.mes === m.mes && k.piezas !== null));
+  const f2Edn = (d.pilar?.otros?.desde || '9999').slice(0, 7);
+  const meses = (x.meses || []).map((m) => (x.fuente === 'F2' && m.piezas === null && cargado(m)
+    && `${m.anio}-${String(m.mes).padStart(2, '0')}` >= f2Edn ? { ...m, piezas: 0 } : m));
   const tope = Math.max(10, ...meses.map((m) => Number(m.piezas || 0)), ...meses.map((m) => Number(m.meta || 0))) * 1.05;
   const paso = (G.x1 - G.x0) / Math.max(meses.length, 1);
   const y = (v) => G.y0 - (v / tope) * (G.y0 - G.y1);
@@ -408,8 +412,11 @@ function graficaAnio(x) {
   return svg('svg', { viewBox: `0 0 ${G.W} ${G.H}`, role: 'img', 'aria-label': `${x.fuente}, piezas por mes: ${desc || 'sin ventas'}. Meta en marca roja.` },
     ejeY(tope, y),
     meses.map((m, i) => [
-      m.piezas !== null ? svg('rect', { x: G.x0 + paso * i + paso * 0.2, y: y(m.piezas), width: paso * 0.6, height: Math.max(0, G.y0 - y(m.piezas)), rx: 2, fill: '#1F5FAF' },
+      m.piezas !== null && Number(m.piezas) > 0 ? svg('rect', { x: G.x0 + paso * i + paso * 0.2, y: y(m.piezas), width: paso * 0.6, height: Math.max(0, G.y0 - y(m.piezas)), rx: 2, fill: '#1F5FAF' },
         svg('title', {}, `${mesLargo(m.mes)} ${m.anio}: ${num(m.piezas)}`)) : null,
+      // Cero o neto negativo (más devoluciones que ventas): sin barra, pero con su número.
+      m.piezas !== null && Number(m.piezas) <= 0 ? svg('text', { x: G.x0 + paso * i + paso / 2, y: G.y0 - 5, 'text-anchor': 'middle', 'font-family': 'Inter', 'font-size': 9, fill: '#5B6676' }, num(m.piezas)) : null,
+      m.piezas === null ? svg('text', { transform: `translate(${G.x0 + paso * i + paso / 2 + 3} ${G.y0 - 6}) rotate(-90)`, 'font-family': 'Inter', 'font-size': 9, fill: '#5B6676' }, 'sin datos') : null,
       m.meta ? svg('line', { x1: G.x0 + paso * i + paso * 0.1, x2: G.x0 + paso * (i + 0.9), y1: y(m.meta), y2: y(m.meta), stroke: '#C8102E', 'stroke-width': 2.5 }) : null,
     ]),
     svg('g', { 'font-family': 'Inter', 'font-size': 9, fill: '#5B6676', 'text-anchor': 'middle' },
@@ -421,9 +428,14 @@ function claseMargen(m, obj) {
   return m >= obj ? 'verde' : 'ambar';
 }
 
+/** Encabezado en renglones fijos: cada parte no se parte. */
+function enLineas(...partes) {
+  return partes.map((p, i) => [i ? ' ' : null, el('span', { style: { whiteSpace: 'nowrap' } }, p)]);
+}
+
 function tablaSegmentos(filas, d, k) {
-  const cols = [{ titulo: 'Segmento', ancho: '34%' }, { titulo: 'Clientes', der: true }, { titulo: 'Llantas', der: true },
-    d.margen_visible ? { titulo: `Margen % (obj. ${num(d.margen_objetivo)})`, der: true } : null, { titulo: `vs ${mesCorto(d.ant_mes)}`, der: true }].filter(Boolean);
+  const cols = [{ titulo: 'Segmento' }, { titulo: 'Clientes', der: true }, { titulo: 'Llantas', der: true },
+    d.margen_visible ? { titulo: enLineas('Margen %', `(obj. ${num(d.margen_objetivo)})`), der: true } : null, { titulo: `vs ${mesCorto(d.ant_mes)}`, der: true }].filter(Boolean);
   const cuerpo = filas.map((s) => {
     const v = variacion(s.llantas, s.llantas_ant);
     return el('tr', {},
@@ -436,7 +448,7 @@ function tablaSegmentos(filas, d, k) {
     el('td', { class: 'der' }, num(k.llantas)), d.margen_visible ? el('td', { class: ['der', claseMargen(k.margen_pct, d.margen_objetivo)] }, pct(k.margen_pct)) : null, el('td'));
   return el('section', { class: 'tarjeta lateral', 'aria-labelledby': 'seg-t' },
     el('h2', { id: 'seg-t' }, `Por segmento · ${mesLargo(d.mes)}`),
-    tabla(cols, cuerpo, { pie }),
+    el('div', { style: { overflowX: 'auto' } }, tabla(cols, cuerpo, { pie, compacta: true })),
     d.margen_visible ? el('div', { class: 'peq' }, `Verde: cumple el margen objetivo de ${pct(d.margen_objetivo)}; ámbar: debajo.`) : null);
 }
 
@@ -511,8 +523,8 @@ function tablaSubsegmentos(d) {
   const cumpl = (real, meta) => el('td', { class: ['der', meta && real >= meta && 'verde'] }, meta ? pct(100 * real / meta, 0) : '—');
   const cols = [{ titulo: 'Subsegmento', ancho: '18%' }, { titulo: 'Clientes', der: true }, { titulo: 'Llantas', der: true },
     { titulo: 'Meta', der: true }, { titulo: '% cumpl.', der: true }, { titulo: 'Cierre est.', der: true },
-    { titulo: 'Llantas/cliente', der: true }, d.margen_visible ? { titulo: `Margen % (obj. ${num(d.margen_objetivo)})`, der: true } : null,
-    { titulo: 'Mezcla HK / GY / Econ. %', der: true }, { titulo: `vs ${mesCorto(d.ant_mes)}`, der: true }].filter(Boolean);
+    { titulo: 'Llantas/cliente', der: true }, d.margen_visible ? { titulo: enLineas('Margen %', `(obj. ${num(d.margen_objetivo)})`), der: true } : null,
+    { titulo: enLineas('Mezcla', 'HK / GY / Econ. %'), der: true }, { titulo: `vs ${mesCorto(d.ant_mes)}`, der: true }].filter(Boolean);
   const cuerpo = filas.map((s) => el('tr', {},
     el('th', { scope: 'row' }, s.corto || subsegCorto(s.subsegmento)),
     el('td', { class: 'der' }, num(s.clientes)), el('td', { class: 'der' }, num(s.llantas)),
@@ -528,7 +540,7 @@ function tablaSubsegmentos(d) {
     el('td', { class: 'der' }, mezcla({ hankook: tot.hk, goodyear: tot.gy, economica: tot.ec })), varCelda(tot.llantas, tot.ant));
   return el('section', { class: 'tarjeta', 'aria-labelledby': 'sub-t' },
     el('h2', { id: 'sub-t' }, `Por subsegmento · ${mesLargo(d.mes)} ${d.anio}`),
-    el('div', { style: { overflowX: 'auto' } }, tabla(cols, cuerpo, { minAncho: 900, pie })),
+    el('div', { style: { overflowX: 'auto' } }, tabla(cols, cuerpo, { minAncho: 740, pie, compacta: true })),
     d.margen_visible ? el('div', { class: 'peq' }, 'Margen = utilidad bruta con el costo de facturación (costo del inventario al facturar), no costo de reposición (D-23).') : null);
 }
 

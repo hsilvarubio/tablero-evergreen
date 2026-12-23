@@ -206,8 +206,8 @@ export function selector(props, opciones, valorActual) {
 }
 
 /** Tabla simple: columnas [{titulo, der, ancho}], filas = arrays de celdas (nodos o texto). */
-export function tabla(columnas, filas, { minAncho, pie } = {}) {
-  const t = el('table', { class: 't', style: minAncho ? { minWidth: `${minAncho}px` } : null },
+export function tabla(columnas, filas, { minAncho, pie, compacta } = {}) {
+  const t = el('table', { class: ['t', compacta && 'compacta'], style: minAncho ? { minWidth: `${minAncho}px` } : null },
     el('thead', {}, el('tr', {}, columnas.map((c) =>
       el('th', { scope: 'col', class: c.der ? 'der' : null, style: c.ancho ? { width: c.ancho } : null }, c.titulo)))),
     el('tbody', {}, filas));

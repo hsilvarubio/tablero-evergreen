@@ -3,6 +3,7 @@
 import { sb } from '../supabase.js';
 import { el, montar, chip, num, fecha, vacio, cargando, mensajeError, textoError, selector, mesLargo, subsegCorto } from '../ui.js';
 import { controlVista, lista } from '../lista.js';
+import { leerInactivas, sinEdn } from './edicion.js';
 
 const TIPO = { nueva: 'Nueva', recuperable: 'Recuperable', no_cuenta: 'No cuenta' };
 const LISTAS = [['cuentan', 'Cuentan'], ['sin_edn', 'Sin EDN'], ['no_cuentan', 'No cuentan'], ['todas', 'Todas']];
@@ -16,7 +17,7 @@ const VACIO = {
 /** Liga a la lista de un mes. q: {anio, mes, fuente?, edn?, lista?}. */
 export function ligaCuentas(texto, q, etiqueta) {
   const qs = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== null && v !== undefined && v !== '')).toString();
-  return el('a', { href: `#/cuentas-nuevas?${qs}`, 'aria-label': etiqueta || null }, texto);
+  return el('a', { class: 'liga-cuentas', href: `#/cuentas-nuevas?${qs}`, 'aria-label': etiqueta || null }, texto);
 }
 
 export async function render(cont, { query }) {
@@ -42,7 +43,7 @@ export async function render(cont, { query }) {
       'aria-controls': 'cn-panel', on: { click: () => { f.lista = v; f.credito = ''; pintar(); } },
     }, t)));
     montar(caja, cargando());
-    const { data: d, error } = await sb.rpc('cuentas_nuevas_detalle', { p: { ...f } });
+    const [{ data: d, error }, inactivas] = await Promise.all([sb.rpc('cuentas_nuevas_detalle', { p: { ...f } }), leerInactivas()]);
     if (mio !== turno) return;  // llegó tarde: hay una consulta más nueva
     if (error) { montar(caja, mensajeError(textoError(error))); return; }
     sub.textContent = [`${mesLargo(d.mes)} ${d.anio}`, d.fuente ? (d.fuente === 'F2' ? 'F2 · Cuentas nuevas TYCMOR' : 'F3 · Plazas nuevas') : 'F2 y F3',
@@ -71,12 +72,12 @@ export async function render(cont, { query }) {
         : [chip('No cuenta', 'gris'), ` ${x.motivo || ''}`]);
     const previa = (x) => (x.ultima_previa ? fecha(x.ultima_previa, true).replace(/^\d+ /, '') : 'Ninguna desde 2025');
     montar(caja, el('p', { class: 'peq', role: 'status' }, resumen), nota,
-      lista({ control, filas, minAncho: 1000, atributos: (x) => ({ dataset: { cuenta: x.cuenta } }), columnas: [
+      lista({ control, filas, minAncho: 960, atributos: (x) => ({ dataset: { cuenta: x.cuenta } }), columnas: [
         { titulo: 'Cliente', en: 'nombre', celda: (x) => (x.id_crm ? el('a', { href: `#/clientes/${encodeURIComponent(x.id_crm)}` }, x.cliente) : x.cliente) },
         { titulo: 'Tipo', en: 'estado', celda: chipTipo },
         { titulo: 'Subsegmento', en: 'sub', celda: (x) => subsegCorto(x.subsegmento) },
         { titulo: 'Sucursal de la venta', en: 'sub', celda: (x) => x.sucursal || '—' },
-        { titulo: 'EDN asignado', en: 'sub', celda: (x) => x.edn_asignado || (x.abreviacion ? `${x.abreviacion} (sin EDN)` : 'Sin EDN asignado') },
+        { titulo: 'EDN asignado', en: 'sub', celda: (x) => x.edn_asignado || (x.abreviacion ? `${x.abreviacion} (${sinEdn(x.abreviacion, inactivas)})` : 'Sin EDN asignado') },
         { titulo: 'Piezas', en: 'cifra', der: true, celda: (x) => num(x.piezas) },
         { titulo: '1ª compra del mes', en: 'cifra', celda: (x) => fecha(x.primera_compra) },
         { titulo: 'Última compra previa', en: 'cifra', celda: previa },
@@ -90,7 +91,7 @@ export async function render(cont, { query }) {
 /** Clientes sin EDN asignado (D-67): Admin y Clientes. */
 export async function renderSinEdn(cont) {
   const f = { zona: '', pagina: 0 };
-  const { data: fil, error: errFil } = await sb.rpc('filtros_clientes');
+  const [{ data: fil, error: errFil }, inactivas] = await Promise.all([sb.rpc('filtros_clientes'), leerInactivas()]);
   const zonas = (fil?.zonas || []).map((z) => (typeof z === 'string' ? { valor: z, texto: z } : { valor: z.zona, texto: z.nombre || z.zona }));
   const caja = el('div');
   const resumen = el('p', { class: 'peq', role: 'status' });
@@ -117,7 +118,7 @@ export async function renderSinEdn(cont) {
       { titulo: 'Zona', en: 'cifra', celda: (x) => x.zona || '—' },
       { titulo: 'Sucursal', en: 'sub', celda: (x) => x.sucursal || '—' },
       { titulo: 'Subsegmento', en: 'sub', celda: (x) => subsegCorto(x.subsegmento) },
-      { titulo: 'Abreviacion', en: 'cifra', celda: (x) => (x.abreviacion ? `${x.abreviacion} (sin EDN)` : 'vacía') }] }),
+      { titulo: 'Abreviacion', en: 'cifra', celda: (x) => (x.abreviacion ? `${x.abreviacion} (${sinEdn(x.abreviacion, inactivas)})` : 'vacía') }] }),
       el('div', { class: 'fila' },
         el('span', {}, `Página ${d.pagina + 1}`),
         el('button', { class: 'btn btn-chico', type: 'button', disabled: d.pagina === 0, on: { click: () => { f.pagina--; pintar(); } } }, 'Anterior'),

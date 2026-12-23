@@ -318,7 +318,7 @@ def test_edn_inactivo_no_acredita(esc):
     cn, u = esc
     r = _mes(cn)[P + "INACT"]
     assert r["cuenta"] is True and r["edn_id"] is None
-    assert r["motivo_edn"] == "Sin EDN asignado (Abreviacion PRUEBA_I sin EDN)"
+    assert r["motivo_edn"] == "EDN inactivo (Abreviacion PRUEBA_I)"
     cn.execute("update public.perfiles set activo = true where id = %s", (u["i"],))
     assert _mes(cn)[P + "INACT"]["edn_id"] == u["i"]
 
