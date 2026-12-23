@@ -329,7 +329,12 @@ function tarjetaFuente(x, d) {
       linea('Cierre estimado', meta ? `${num(x.cierre)} · ${pct(100 * x.cierre / meta, 0)} de la meta` : num(x.cierre)),
       x.fuente === 'F2'
         ? linea('Cuentas nuevas', x.meta_clientes === null || x.meta_clientes === undefined ? num(x.cuentas_nuevas) : `${num(x.cuentas_nuevas)} / ${num(x.meta_clientes)}`)
-        : linea('Clientes con venta', `${num(x.clientes)} · ${comparaClientes(x.clientes, x.clientes_ly, x.clientes_ant, d)}`)));
+        : linea('Clientes con venta', `${num(x.clientes)} · ${comparaClientes(x.clientes, x.clientes_ly, x.clientes_ant, d)}`),
+      // D-63/D-65: nuevas + recuperables de F2 y F3 (F3 sin meta de número de cuentas).
+      x.fuente === 'F3' && x.cuentas_nuevas !== null && x.cuentas_nuevas !== undefined
+        ? linea('Cuentas nuevas', num(x.cuentas_nuevas)) : null,
+      x.cuentas_nuevas ? el('div', { class: 'peq', style: { textAlign: 'right' } },
+        `${num(x.cuentas_nuevas - (x.cuentas_recuperables || 0))} nuevas · ${num(x.cuentas_recuperables || 0)} recuperables`) : null));
 }
 
 const G = { W: 380, H: 190, x0: 40, x1: 370, y0: 160, y1: 14 };
@@ -512,12 +517,13 @@ function tablaEdn(filas, d) {
     { titulo: `Interacciones ${d.anio}`, der: true }, { titulo: 'Primeros contactos', der: true }];
   return el('section', { class: 'tarjeta', 'aria-labelledby': 'edn-t' },
     el('h2', { id: 'edn-t' }, `Desempeño por EDN · ${mesLargo(d.mes)} ${d.anio}`),
-    el('div', { class: 'peq' }, 'Cuentas nuevas y piezas de F2 en la zona de cada EDN contra su meta (3 cuentas y una quinta parte de la meta de F2).'),
+    el('div', { class: 'peq' }, 'Cuentas nuevas y recuperables (F2 y F3) que le cuentan a cada EDN: cliente asignado a él por Abreviacion y con su interacción antes de la compra (D-66).'),
     el('div', { style: { overflowX: 'auto' } }, tabla(cols, filas.map((e) => {
       const m = e.mes || {};
       return el('tr', {},
         el('th', { scope: 'row' }, `${e.nombre} · ${e.zona || 'sin zona'}`),
-        el('td', { class: 'der' }, num(m.cuentas_nuevas)), el('td', { class: 'der' }, num(m.meta_cuentas)), cumpl(m.cuentas_nuevas, m.meta_cuentas),
+        el('td', { class: 'der' }, num(m.cuentas_nuevas)),
+        el('td', { class: 'der' }, num(m.meta_cuentas)), cumpl(m.cuentas_nuevas, m.meta_cuentas),
         el('td', { class: 'der' }, num(m.piezas)), el('td', { class: 'der' }, num(m.meta_piezas)), cumpl(m.piezas, m.meta_piezas),
         el('td', { class: 'der' }, num(m.cierre)),
         el('td', { class: 'der' }, num(e.interacciones)), el('td', { class: 'der' }, num(e.primeros_contactos)));
