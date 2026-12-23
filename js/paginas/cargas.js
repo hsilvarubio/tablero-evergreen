@@ -2,7 +2,7 @@
 // scripts/cargar_datos.py; a la base solo viajan renglones limpios, en lotes, por funciones que exigen rol admin.
 // Nada de llave service_role en la página.
 import { sb } from '../supabase.js';
-import { el, montar, num, fecha, mensajeError, mensajeExito, textoError, cargando, tabla, mesCorto } from '../ui.js';
+import { el, montar, num, fecha, mensajeError, mensajeExito, textoError, cargando, tabla, mesCorto, hoyISO } from '../ui.js';
 
 const LOTE = 1000;
 
@@ -12,9 +12,13 @@ export function normCol(c) {
     .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 }
 
+// Lo que pandas lee como celda vacía (read_excel del script): así las dos vías limpian igual.
+const VACIOS_PANDAS = new Set(['#N/A', '#N/A N/A', '#NA', '-1.#IND', '-1.#QNAN', '-NaN', '-nan', '1.#IND', '1.#QNAN', '<NA>', 'N/A', 'NA', 'NULL', 'NaN', 'None', 'n/a', 'nan', 'null']);
+
 export function texto(v) {
   if (v === null || v === undefined) return null;
   if (typeof v === 'number' && Number.isNaN(v)) return null;
+  if (VACIOS_PANDAS.has(v)) return null;
   const s = String(v).replace(/\s*[\r\n]+\s*/g, ' ').trim();
   if (s === '' || ['nan', 'none', '(en blanco)', '(blank)', '(vacío)', '(vacio)', 'nat'].includes(s.toLowerCase())) return null;
   return s;
@@ -92,6 +96,33 @@ export function filasCredito(registros) {
   return out;
 }
 
+/** Clientes del CRM: mismas reglas que Carga.clientes() del script. Devuelve {filas, repetidos}. */
+export function filasClientes(registros) {
+  const vistos = new Set();
+  const filas = [];
+  let repetidos = 0;
+  for (const f of registros) {
+    if (Object.values(f).some((v) => (texto(v) || '').toLowerCase().startsWith('total general'))) continue;
+    const id = clave(f.id);
+    if (!id) continue;
+    if (vistos.has(id)) { repetidos += 1; continue; }
+    vistos.add(id);
+    filas.push({ id_crm: id, cuenta: clave(f.cuenta), cliente: texto(f.cliente) || '(sin nombre)', rfc: texto(f.rfc),
+      agrupador: texto(f.agrupador), segmento: texto(f.segmento), subsegmento: texto(f.subsegmento), sucursal: texto(f.sucursal),
+      asesor: texto(f.asesor), abreviacion: texto(f.abreviacion), status: texto(f.status), direccion: texto(f.direccion),
+      colonia: texto(f.colonia), cp: clave(f.cp), poblacion: texto(f.poblacion),
+      parque_vehicular: numero(f.suma_de_parque_vehicular), camiones: numero(f.suma_de_camiones),
+      potencial_mensual: numero(f.suma_de_potimpmensual), venta_ult_mes: numero(f.suma_de_vtaultmes),
+      venta_u365: numero(valor(f, 'suma_de_vtau365', 'suma_de_venta_u365')), saldo_vigente: numero(f.suma_de_saldovig),
+      saldo_vencido: numero(f.suma_de_saldo_venc), saldo_total: numero(f.suma_de_saldotot) });
+  }
+  return { filas, repetidos };
+}
+
+/** Columnas sin las que la carga borraría datos: si falta una, no es el archivo del CRM. */
+const COLUMNAS_CRM = ['id', 'cuenta', 'cliente', 'segmento', 'subsegmento', 'sucursal', 'abreviacion', 'suma_de_parque_vehicular',
+  'suma_de_camiones', 'suma_de_saldovig', 'suma_de_saldo_venc', 'suma_de_saldotot'];
+
 // ------------------------------------------------------------------ lectura del archivo (SheetJS en vendor/)
 async function leerRegistros(archivo, filaEncabezado = 0) {
   const XLSX = await import('../../vendor/xlsx-0.20.3.js');
@@ -110,13 +141,18 @@ export function seccionCargas(recargar) {
   const caja = el('div', { class: 'col', style: { gap: '10px' } });
   const tipo = el('select', { id: 'carga-tipo' },
     el('option', { value: 'ventas' }, 'Ventas (Excel o CSV del ERP)'),
-    el('option', { value: 'credito_express' }, 'Crédito Express (lista de Cartera)'));
+    el('option', { value: 'credito_express' }, 'Crédito Express (lista de Cartera)'),
+    el('option', { value: 'clientes' }, 'Clientes (CRM)'));
+  const fechaCrm = el('input', { id: 'carga-fecha', type: 'date', value: hoyISO(), max: hoyISO() });
+  const cajaFecha = el('label', { for: 'carga-fecha', hidden: true }, 'Fecha del archivo del CRM', fechaCrm);
+  tipo.addEventListener('change', () => { cajaFecha.hidden = tipo.value !== 'clientes'; });
   const archivo = el('input', { id: 'carga-archivo', type: 'file', accept: '.xlsx,.xls,.csv' });
   const leer = el('button', { type: 'button', class: 'btn btn-primario', on: { click: () => preparar() } }, 'Leer archivo');
   const salida = el('div', { 'aria-live': 'polite' });
   montar(caja,
-    el('div', { class: 'peq' }, 'El archivo se lee en tu navegador; antes de escribir verás un resumen. Ventas reemplaza los meses que trae; Crédito Express reemplaza la lista completa.'),
+    el('div', { class: 'peq' }, 'El archivo se lee en tu navegador; antes de escribir verás un resumen. Ventas reemplaza los meses que trae; Crédito Express reemplaza la lista completa; Clientes actualiza y agrega, sin borrar a nadie.'),
     el('label', { for: 'carga-tipo' }, 'Qué vas a cargar', tipo),
+    cajaFecha,
     el('label', { for: 'carga-archivo' }, 'Archivo', archivo),
     el('div', {}, leer), salida,
     congelar());
@@ -125,22 +161,32 @@ export function seccionCargas(recargar) {
     const f = archivo.files?.[0];
     if (!f) { montar(salida, mensajeError('Elige un archivo.')); return; }
     leer.disabled = true;
+    const queCarga = tipo.value;  // el selector puede cambiar mientras se sube
     try {
       montar(salida, cargando());
       let filas;
       let fechaLista = null;
       let descartadas = 0;
-      if (tipo.value === 'ventas') {
+      if (queCarga === 'ventas') {
         const regs = await leerRegistros(f);
         filas = [];
         for (const r of regs) { const x = filaVentas(r); if (x) filas.push(x); else descartadas += 1; }
+      } else if (queCarga === 'clientes') {
+        fechaLista = fechaCrm.value;
+        if (!fechaLista) throw new Error('CRM: Escribe la fecha del archivo del CRM.');
+        const regs = await leerRegistros(f);
+        const faltan = COLUMNAS_CRM.filter((k) => !(k in (regs[0] || {})));
+        if (faltan.length) throw new Error(`CRM: Al archivo le faltan columnas del CRM: ${faltan.join(', ')}. No se cargó nada.`);
+        const r = filasClientes(regs);
+        filas = r.filas;
+        descartadas = r.repetidos;
       } else {
         fechaLista = fechaDeNombre(f.name);
         if (!fechaLista) throw new Error('CRM: No encuentro la fecha de la lista en el nombre del archivo (se espera _DDMMAAAA).');
         filas = filasCredito(await leerRegistros(f, 2));
       }
       if (!filas.length) throw new Error('CRM: El archivo no trae renglones válidos.');
-      const ini = await sb.rpc('carga_iniciar', { p_tipo: tipo.value, p_archivo: f.name, p_fecha_lista: fechaLista });
+      const ini = await sb.rpc('carga_iniciar', { p_tipo: queCarga, p_archivo: f.name, p_fecha_lista: fechaLista });
       if (ini.error) throw ini.error;
       const id = ini.data;
       const avance = el('div', { class: 'peq' });
@@ -150,8 +196,10 @@ export function seccionCargas(recargar) {
         const r = await sb.rpc('carga_lote', { p_carga: id, p_filas: filas.slice(i, i + LOTE) });
         if (r.error) throw r.error;
       }
-      const res = await sb.rpc('carga_resumen', { p_carga: id });
+      avance.textContent = 'Comparando con lo cargado…';
+      const res = await sb.rpc(queCarga === 'clientes' ? 'carga_resumen_clientes' : 'carga_resumen', { p_carga: id });
       if (res.error) throw res.error;
+      if (res.data.tipo === 'clientes') { mostrarResumenClientes(id, res.data, descartadas); return; }
       mostrarResumen(id, res.data, descartadas);
     } catch (e) {
       console.error(e);
@@ -174,6 +222,66 @@ export function seccionCargas(recargar) {
           el('td', {}, m.ya_cargado ? 'reemplaza lo cargado' : 'nuevo'))))
         : el('div', { class: 'peq' }, `Lista del ${r.fecha_lista}`),
       el('div', { class: 'fila' }, confirmar, cancelar)));
+  }
+
+  function mostrarResumenClientes(id, r, repetidos) {
+    const confirmar = el('button', { type: 'button', class: 'btn btn-primario', on: { click: () => confirmarClientes(id, r, confirmar) } }, 'Confirmar carga');
+    const cancelar = el('button', { type: 'button', class: 'btn', on: { click: async () => { await sb.rpc('carga_cancelar', { p_carga: id }); montar(salida, el('p', { class: 'sub' }, 'Carga cancelada.')); } } }, 'Cancelar');
+    const c = r.conciliacion || {};
+    const dato = (t, n) => el('tr', {}, el('th', { scope: 'row' }, t), el('td', { class: 'der' }, num(n)));
+    const pocos = r.ya_no_vienen > 0.05 * r.vigentes;
+    // Un archivo parcial marcaría como ausentes a clientes vigentes: hay que decir que está completo.
+    const completo = el('input', { id: 'crm-completo', type: 'checkbox', style: { width: 'auto' }, on: { change: () => { confirmar.disabled = !completo.checked; } } });
+    confirmar.disabled = pocos;
+    montar(salida, el('section', { class: 'tarjeta gris', id: 'resumen-carga' },
+      el('h3', {}, `Resumen de ${r.archivo}`),
+      el('div', { class: 'peq' }, `CRM del ${fecha(r.fecha_lista, true)}${repetidos ? ` · ${num(repetidos)} No. CRM repetidos ignorados` : ''}`),
+      pocos ? el('div', { class: 'aviso ambar' }, `Más del 5% de los clientes vigentes (${num(r.ya_no_vienen)}) no viene en este archivo. Revisa que esté completo antes de confirmar.`,
+        el('label', { for: 'crm-completo', style: { flexDirection: 'row', alignItems: 'center', gap: '8px', minHeight: '44px' } }, completo, 'El archivo está completo')) : null,
+      tabla([{ titulo: 'Clientes' }, { titulo: 'Cuántos', der: true }], [
+        dato('En el archivo', r.en_archivo), dato('Nuevos', r.nuevos), dato('Ya no vienen (no se borran, se marcan)', r.ya_no_vienen),
+        r.regresan ? dato('Vuelven a venir', r.regresan) : null,
+        dato('Cambian de segmento', r.cambios.segmento), dato('Cambian de subsegmento', r.cambios.subsegmento),
+        dato('Cambian de sucursal', r.cambios.sucursal), dato('Cambian de Abreviacion', r.cambios.abreviacion),
+        dato('Cambian de parque vehicular', r.cambios.parque_vehicular), dato('Cuentas base afectadas', r.base_afectadas)].filter(Boolean)),
+      tabla([{ titulo: 'Lo editado en el CRM beta' }, { titulo: 'Cuántos', der: true }], [
+        dato('El CRM ya lo trae (impactados)', c.impactados), dato('El CRM lo trae viejo: se conserva lo editado', c.reaplicados),
+        dato('El CRM trae otro valor: gana el CRM (sustituidos)', c.sustituidos), dato('Siguen pendientes en TI', c.abiertos)]),
+      (c.sustituidos_lista || []).length ? el('details', {}, el('summary', {}, 'Ver sustituidos por el CRM'),
+        c.sustituidos_lista.slice(0, 50).map((s) => el('div', { class: 'peq' }, `No. CRM ${s.id_crm} · ${s.campo}: ${s.editado ?? 'vacío'} → ${s.archivo ?? 'vacío'}`))) : null,
+      el('div', { class: 'fila' }, confirmar, cancelar)));
+  }
+
+  async function confirmarClientes(id, r, boton) {
+    boton.disabled = true;
+    const avance = el('div', { class: 'peq' });
+    montar(salida, avance);
+    const rpc = async (fn, args = {}) => {
+      const x = await sb.rpc(fn, { p_carga: id, ...args });
+      if (x.error) throw x.error;
+      return x.data;
+    };
+    try {
+      let faltan = r.en_archivo;
+      while (faltan > 0) {
+        avance.textContent = `Guardando clientes: faltan ${num(faltan)}…`;
+        faltan = await rpc('carga_confirmar_clientes');
+      }
+      avance.textContent = 'Revisando lo editado en el CRM beta…';
+      const con = await rpc('carga_conciliar_clientes');
+      faltan = con.por_recalcular;
+      while (faltan > 0) {
+        avance.textContent = `Recalculando zona y potencial de lo que cambió: faltan ${num(faltan)}…`;
+        faltan = await rpc('carga_recalcular_clientes');
+      }
+      avance.textContent = 'Cerrando la carga…';
+      const c = await rpc('carga_cerrar_clientes');
+      montar(salida, mensajeExito(`CRM cargado: ${num(c.renglones)} clientes · ${num(con.ausentes_marcados)} marcados porque ya no vienen · ${num(con.reaplicados)} valores editados se conservan.`),
+        el('button', { type: 'button', class: 'btn', on: { click: recargar } }, 'Actualizar la lista de cargas'));
+    } catch (e) {
+      console.error(e);
+      montar(salida, mensajeError(`${textoError(e)} · Lo guardado se queda. Vuelve a subir el mismo archivo para terminar.`));
+    }
   }
 
   async function confirmarCarga(id, r, boton) {

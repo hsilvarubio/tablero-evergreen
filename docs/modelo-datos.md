@@ -51,6 +51,14 @@ Funciones auxiliares (SECURITY DEFINER, `search_path` fijo, **solo ejecutables p
 - **`semanas_campo`**: el EDN declara una semana (≤ 7 días) en una plaza; su agenda se filtra a esa plaza.
 - **`cargas_pendientes`**, **`cargas_staging`** (E6): staging privado de las cargas desde Admin; sin políticas ni grants a `authenticated`, solo funciones `carga_*` que exigen admin.
 
+### Agregado en C-04 (0026–0029)
+
+- **F2 solo con EDN** (D-82): desde `configuracion.f2_solo_edn_desde` (2026-12), `v_ventas_fuente` manda a OTROS lo de F2 sin crédito a un EDN. `v_ventas_fuente_d45` conserva la clasificación de D-45. Las dos son internas (sin grant a `authenticated`). El crédito se calcula en vivo con la Abreviacion y el EDN vigentes (`_creditos_edn()`).
+- **`hoy_negocio()`** y **`fecha_negocio(timestamptz)`** (D-85): el día en `configuracion.zona_horaria`. Toda función nueva usa estas y nunca `current_date`.
+- **`clientes.no_viene_crm`**: fecha del último CRM cargado si el cliente no vino en él; nulo = vigente. Nunca se borra a nadie (T-31).
+- **`cargas_recalculo`**: zonas (por cuenta) y potenciales (por cliente) pendientes tras cargar clientes desde Admin; si una carga se corta, la siguiente los termina. Sin acceso directo.
+- **`abreviaciones_inactivas()`** (D-81): las de `configuracion.abreviaciones_inactivas` y las ligadas a un EDN dado de baja. Solo cambia el texto a "EDN inactivo".
+
 ## 4. Operación
 
 - **`perfiles`**: `id` (PK = `auth.users.id`), `nombre`, `correo`, `rol`, `zona` (para EDN), `activo`, `debe_cambiar_password`.

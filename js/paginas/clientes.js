@@ -13,6 +13,8 @@ const CREDITO_TXT = { no_aplica_contado: 'No aplica (contado)', documentos_solic
 const TIPO_TXT = { presencial: 'Presencial', whatsapp: 'WhatsApp', llamada: 'Llamada', reunion_linea: 'Reunión en línea' };
 
 /** Chip de situación (E4 §2). */
+export const chipNoViene = (f) => (f.no_viene_crm ? chip(`No viene en el CRM del ${fecha(f.no_viene_crm, true)}`, 'ambar') : null);
+
 export function situacion(f) {
   if (f.expediente_id && f.estado === 'activo') return chip(`En incorporación · ${ETAPA_TXT[f.etapa]}`, 'azul');
   if (f.neg_llantas) return chip(`En negociación · ${num(f.neg_llantas)} llantas`, 'azul');
@@ -84,7 +86,7 @@ export async function renderLista(cont, { perfil }) {
           { titulo: 'Parque', en: 'cifra', der: true, celda: (x) => num(x.unidades) },
           { titulo: 'Potencial llantas/mes', corto: 'Potencial/mes', en: 'cifra', der: true, celda: (x) => dato(x.potencial) || 'sin datos' },
           { titulo: 'Participación %', corto: 'Participación', en: 'cifra', der: true, celda: (x) => dato(x.participacion, (v) => `${num(Math.round(100 * v))}%`) || '—' },
-          { titulo: 'Situación', en: 'estado', celda: (x) => el('div', { class: 'fila', style: { gap: '4px' } }, situacion(x),
+          { titulo: 'Situación', en: 'estado', celda: (x) => el('div', { class: 'fila', style: { gap: '4px' } }, situacion(x), chipNoViene(x),
             x.credito_express ? chip('Crédito Express', 'ambar') : null, x.con_saldo_vencido ? chip('Con saldo vencido', 'rojo') : null) },
         ] }),
       el('div', { class: 'paginador' },
@@ -120,7 +122,7 @@ export async function renderFicha(cont, { perfil, params }) {
               chip(`${subsegCorto(d.subsegmento)}${d.unidades ? ` · ${num(d.unidades)} unidades de parque` : ''}`),
               chip([d.ciudad, d.sucursal ? `Suc. ${d.sucursal}` : null].filter(Boolean).join(' · ') || 'Sin plaza'),
               d.zona ? chip(`Zona ${d.zona}`) : chip('Sin zona'),
-              d.con_saldo_vencido ? chip('Con saldo vencido', 'rojo') : null)),
+              d.con_saldo_vencido ? chip('Con saldo vencido', 'rojo') : null, chipNoViene(d))),
           el('div', { class: 'rejilla-2', style: { fontSize: '13px' } },
             dato('EDN asignado', d.edn),
             dato('Crédito', d.expediente?.credito ? CREDITO_TXT[d.expediente.credito] : null),

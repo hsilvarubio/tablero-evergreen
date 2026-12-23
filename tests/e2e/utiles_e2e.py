@@ -100,3 +100,28 @@ def entrar(page, base_url, correo, esperar_app=True):
         page.wait_for_selector("nav[aria-label='Menú principal']", timeout=15000)
 
 
+
+
+def subir_crm(page, ruta) -> list[dict]:
+    """Lee un archivo del CRM en Admin hasta el resumen y regresa los renglones que la página mandó a la base."""
+    import json
+
+    filas: list[dict] = []
+    page.on("request", lambda r: filas.extend(json.loads(r.post_data)["p_filas"]) if "/rpc/carga_lote" in r.url and r.method == "POST" else None)
+    page.goto(BASE_URL + "/#/admin")
+    page.wait_for_selector("#cargas")
+    page.select_option("#carga-tipo", "clientes")
+    page.set_input_files("#carga-archivo", str(ruta))
+    page.get_by_role("button", name="Leer archivo").click()
+    page.wait_for_selector("#resumen-carga, #cargas .error", timeout=240000)
+    assert page.locator("#cargas .error").count() == 0, page.inner_text("#cargas .error")
+    return filas
+
+
+def filas_crm_script(ruta) -> list[dict]:
+    """Lo que escribiría scripts/cargar_datos.py con el mismo archivo (sin conectarse a nada)."""
+    from pathlib import Path
+
+    from cargar_datos import Carga, SinBase
+
+    return Carga(SinBase(), "seco").clientes(Path(ruta))

@@ -1,7 +1,7 @@
 """C-04 en el navegador: cuentas nuevas sin EDN (E1)."""
 import pytest
 
-from utiles_e2e import BASE_URL, entrar, sembrar_listas
+from utiles_e2e import BASE_URL, entrar, filas_crm_script, sembrar_listas, subir_crm
 
 
 def test_e1_otros_muestra_las_cuentas_sin_edn_y_su_lista(pagina, usuarios):
@@ -127,3 +127,33 @@ def test_e3_lo_escrito_sobrevive_al_cambio_de_vista_y_de_ancho(navegador, servid
     pg.locator("[data-vista=tarjetas]").click()
     assert pg.locator(".tarjeta-lista input[aria-label='Notas de PRUEBA_L2 Cotizacion']").input_value() == "PRUEBA sin guardar"
     ctx.close()
+
+
+# ---------------------------------------------------------------- E2: cargar el CRM desde Admin
+def test_e2_lee_el_crm_igual_que_el_script_y_pide_confirmar_si_es_parcial(pagina, usuarios, tmp_path):
+    """Solo hasta el resumen: confirmar un archivo sintético marcaría como ausentes a los clientes de dev."""
+    import openpyxl
+
+    enc = ["ID", "Cuenta", "Cliente", "RFC", "Agrupador", "Segmento", "SubSegmento", "Sucursal", "Asesor", "Abreviacion", "Status",
+           "Direccion", "Colonia", "CP", "Poblacion", "Suma de Parque Vehicular", "Suma de Camiones", "Suma de PotImpMensual",
+           "Suma de VtaUltMes", "Suma de VtaU365", "Suma de SaldoVig", "Suma de Saldo Venc", "Suma de SaldoTot"]
+    base = ["PRUEBA_C9001", " PRUEBA_Uno\nSA ", "N/A", None, "TYCMORS", "GRANDES TRANSPORTISTAS", "PRUEBA_SUC1", None, "NULL", "Activo",
+            "Calle 1", "Centro", 83000, "PRUEBA Ciudad 1", 25, 3, 1000.5, 0, 12, 1, 2, 3]
+    filas = [[9001, *base], ["9001", *base], [None, *base], ["PRUEBA_9002", *base[:12], "01234", *base[13:]],
+             ["Total general", *[None] * 22]]
+    ruta = tmp_path / "PRUEBA_CRM.xlsx"
+    wb = openpyxl.Workbook()
+    for f in [enc, *filas]:
+        wb.active.append(f)
+    wb.save(ruta)
+    entrar(pagina, BASE_URL, usuarios["admin"])
+    web = subir_crm(pagina, ruta)
+    assert len(web) == 2 and web == filas_crm_script(ruta)
+    assert "Más del 5%" in pagina.inner_text("#resumen-carga")
+    conf = pagina.get_by_role("button", name="Confirmar carga")
+    assert conf.is_disabled()
+    pagina.check("#crm-completo")
+    assert conf.is_enabled()
+    pagina.get_by_role("button", name="Cancelar").click()
+    pagina.wait_for_selector("text=Carga cancelada")
+    assert not pagina.errores
