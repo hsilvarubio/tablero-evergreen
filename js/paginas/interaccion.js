@@ -232,6 +232,8 @@ export async function render(cont, { perfil, query }) {
       if (elegir.value === '') { montar(msg, mensajeError('Elige con quién hablaste o captura un contacto nuevo.')); return; }
       if (sigPaso.value && !sigFecha.value) { montar(msg, mensajeError('Indica cuándo es el siguiente paso.')); return; }
       const p = {
+        // Fecha local: el servidor usa UTC y después de las 18:00 (centro de México) ya sería el día siguiente.
+        fecha: hoyISO(),
         tipo: estado.tipo, tipo_visita: tipoVisita.value, resultado: resultado.value,
         contacto_nombre: cNombre.value, contacto_puesto: cPuesto.value, contacto_medio: cMedio.value,
         siguiente_paso: sigPaso.value || null, siguiente_fecha: sigFecha.value || null, nota: nota.value,

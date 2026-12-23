@@ -6,6 +6,7 @@ import {
 } from '../ui.js';
 import { salir } from '../app.js';
 import { tareaEdn } from './agenda.js';
+import { ligaCuentas } from './cuentas_nuevas.js';
 
 export async function render(cont, ctx) {
   if (ctx.perfil.rol === 'edn') return inicioEdn(cont, ctx);
@@ -44,7 +45,9 @@ async function inicioEdn(cont, { perfil }) {
         lineaMeta('Piezas de mis cuentas nuevas', d.piezas_nuevas, d.meta_piezas, d.cierre_piezas, d),
         el('div', { class: 'fila entre', style: { fontSize: '13px', paddingTop: '4px' } },
           el('span', {}, `Avance del año ${d.anio}`), el('b', {}, `${num(d.cuentas_anio)} de ${d.cuota_anio} cuentas`)),
-        barraProgreso(d.cuentas_anio, d.cuota_anio, true)),
+        barraProgreso(d.cuentas_anio, d.cuota_anio, true),
+        // D-69: cuáles son y por qué (solo las suyas; el servidor lo limita).
+        ligaCuentas('Ver mis cuentas nuevas y por qué cuentan o no', { anio: d.anio, mes: d.mes, lista: 'todas' })),
       el('div', { class: 'rejilla-3' },
         mini('1er contacto sem.', d.primeros_contactos_semana),
         mini('Interacciones sem.', d.interacciones_semana),
@@ -221,7 +224,9 @@ function comparaClientes(act, ly, ant, d) {
   const ant0 = `${mesCorto(d.ant_mes)} ${d.ant_anio}`;
   const a = ly === null || ly === undefined ? `sin dato de ${ly0}` : `${signo(act - ly)} vs ${ly0}`;
   const b = ant === null || ant === undefined ? `sin dato de ${ant0}` : `${signo(act - ant)} vs ${ant0}`;
-  return `${a} · ${b}`;
+  // D-78: a mitad de mes se compara contra los mismos días hábiles de cada mes.
+  const dias = d.comparacion_dias ? ` (a\u00a0${d.comparacion_dias}\u00a0${d.comparacion_dias === 1 ? 'día\u00a0hábil' : 'días\u00a0hábiles'})` : '';
+  return `${a} · ${b}${dias}`;
 }
 
 function kpiMargen(k, d) {
@@ -250,7 +255,8 @@ function nivelTotal(d) {
   const meta = t.meta_aplica ? t.meta_mes : null;
   const ritmo = d.dias_habiles ? d.dia_habil / d.dias_habiles : 0;
   const lpc = k.clientes ? k.llantas / k.clientes : null;
-  const lpcAnt = a.clientes ? a.llantas / a.clientes : null;
+  const cliAnt = a.clientes_mes ?? a.clientes;  // llantas por cliente: mes anterior completo
+  const lpcAnt = cliAnt ? a.llantas / cliAnt : null;
   return el('section', { class: 'col', style: { gap: '16px' }, 'aria-labelledby': 'tot-t' },
     el('div', {}, el('h2', { id: 'tot-t', class: 'seccion' }, 'Llanta Camión total'),
       el('div', { class: 'sub' }, 'Todos los segmentos (TYCMORS, cuentas nacionales, mayoreo…) contra la meta del mes.')),
@@ -316,17 +322,23 @@ function tarjetaFuente(x, d) {
   }
   pintarG();
   const meta = x.meta;
-  const linea = (et, v) => el('div', { class: 'fila entre' }, el('span', { class: 'sub' }, et), el('b', {}, v));
+  const linea = (et, v) => el('div', { class: 'fila entre linea-fuente' }, el('span', { class: 'sub' }, et), el('b', {}, v));
   return el('section', { class: 'tarjeta', 'aria-labelledby': `${id}-t` },
-    el('div', { class: 'fila entre' }, el('h2', { id: `${id}-t` }, NOMBRE_FUENTE[x.fuente]),
+    el('div', { class: 'fila entre cabeza-fuente' }, el('h2', { id: `${id}-t` }, NOMBRE_FUENTE[x.fuente]),
       el('div', { role: 'tablist', class: 'pestanas', 'aria-label': `Vista de ${x.fuente}` }, tabs)),
     panel,
     el('div', { class: 'col', style: { gap: '4px', fontSize: '13px' } },
       linea('Piezas real / meta', `${num(x.piezas)} / ${meta === null || meta === undefined ? '—' : num(meta)}${meta ? ` · ${pct(100 * x.piezas / meta, 0)}` : ''}`),
       linea('Cierre estimado', meta ? `${num(x.cierre)} · ${pct(100 * x.cierre / meta, 0)} de la meta` : num(x.cierre)),
       x.fuente === 'F2'
-        ? linea('Cuentas nuevas', x.meta_clientes === null || x.meta_clientes === undefined ? num(x.cuentas_nuevas) : `${num(x.cuentas_nuevas)} / ${num(x.meta_clientes)}`)
-        : linea('Clientes con venta', `${num(x.clientes)} · ${comparaClientes(x.clientes, x.clientes_ly, x.clientes_ant, d)}`)));
+        ? linea('Cuentas nuevas', ligaCuentas(x.meta_clientes === null || x.meta_clientes === undefined ? num(x.cuentas_nuevas) : `${num(x.cuentas_nuevas)} / ${num(x.meta_clientes)}`,
+            { anio: d.anio, mes: d.mes, fuente: 'F2' }, `Ver las ${num(x.cuentas_nuevas)} cuentas nuevas de F2`))
+        : linea('Clientes con venta', `${num(x.clientes)} · ${comparaClientes(x.clientes, x.clientes_ly, x.clientes_ant, d)}`),
+      // D-63/D-65: nuevas + recuperables de F2 y F3 (F3 sin meta de número de cuentas).
+      x.fuente === 'F3' && x.cuentas_nuevas !== null && x.cuentas_nuevas !== undefined
+        ? linea('Cuentas nuevas', ligaCuentas(num(x.cuentas_nuevas), { anio: d.anio, mes: d.mes, fuente: 'F3' }, `Ver las ${num(x.cuentas_nuevas)} cuentas nuevas de F3`)) : null,
+      x.cuentas_nuevas ? el('div', { class: 'peq', style: { textAlign: 'right' } },
+        `${num(x.cuentas_nuevas - (x.cuentas_recuperables || 0))} nuevas · ${num(x.cuentas_recuperables || 0)} recuperables`) : null));
 }
 
 const G = { W: 380, H: 190, x0: 40, x1: 370, y0: 160, y1: 14 };
@@ -363,7 +375,8 @@ function graficaMes(x, d) {
     meta ? svg('line', { x1: xp(0), y1: y(0), x2: xp(nH), y2: y(meta), stroke: '#C8102E', 'stroke-width': 2, 'stroke-dasharray': '6 4' }) : null,
     real.length ? svg('polyline', { fill: 'none', stroke: '#1F5FAF', 'stroke-width': 2.5, points: [`${xp(0)},${y(0)}`, ...real].join(' ') }) : null,
     svg('g', { 'font-family': 'Inter', 'font-size': 10, fill: '#5B6676', 'text-anchor': 'middle' },
-      [1, Math.round(nH / 2), nH].map((i) => svg('text', { x: xp(i), y: G.y0 + 16 }, `día ${i}`))));
+      // El último día se alinea a la derecha para que "día 25" no se corte en el borde.
+      [1, Math.round(nH / 2), nH].map((i, k) => svg('text', { x: xp(i), y: G.y0 + 16, 'text-anchor': k === 2 ? 'end' : null }, `día ${i}`))));
 }
 
 /** Año: piezas por mes contra la meta de cada mes. */
@@ -508,13 +521,16 @@ function tablaEdn(filas, d) {
     { titulo: `Interacciones ${d.anio}`, der: true }, { titulo: 'Primeros contactos', der: true }];
   return el('section', { class: 'tarjeta', 'aria-labelledby': 'edn-t' },
     el('h2', { id: 'edn-t' }, `Desempeño por EDN · ${mesLargo(d.mes)} ${d.anio}`),
-    el('div', { class: 'peq' }, 'Cuentas nuevas y piezas de F2 en la zona de cada EDN contra su meta (3 cuentas y una quinta parte de la meta de F2).'),
+    el('div', { class: 'peq' }, 'Cuentas nuevas y recuperables (F2 y F3) que le cuentan a cada EDN: cliente asignado a él por Abreviacion y con su interacción antes de la compra (D-66). Toca un número para ver cuáles son y por qué.'),
     el('div', { style: { overflowX: 'auto' } }, tabla(cols, filas.map((e) => {
       const m = e.mes || {};
       return el('tr', {},
         el('th', { scope: 'row' }, `${e.nombre} · ${e.zona || 'sin zona'}`),
-        el('td', { class: 'der' }, num(m.cuentas_nuevas)), el('td', { class: 'der' }, num(m.meta_cuentas)), cumpl(m.cuentas_nuevas, m.meta_cuentas),
-        el('td', { class: 'der' }, num(m.piezas)), el('td', { class: 'der' }, num(m.meta_piezas)), cumpl(m.piezas, m.meta_piezas),
+        el('td', { class: 'der' }, ligaCuentas(num(m.cuentas_nuevas), { anio: d.anio, mes: d.mes, edn: e.id, credito: 'true' },
+          `${num(m.cuentas_nuevas)} cuentas nuevas de ${e.nombre}: ver cuáles son`)),
+        el('td', { class: 'der' }, num(m.meta_cuentas)), cumpl(m.cuentas_nuevas, m.meta_cuentas),
+        el('td', { class: 'der' }, ligaCuentas(num(m.piezas), { anio: d.anio, mes: d.mes, edn: e.id, lista: 'todas' },
+          `${num(m.piezas)} piezas de ${e.nombre}: ver cuentas`)), el('td', { class: 'der' }, num(m.meta_piezas)), cumpl(m.piezas, m.meta_piezas),
         el('td', { class: 'der' }, num(m.cierre)),
         el('td', { class: 'der' }, num(e.interacciones)), el('td', { class: 'der' }, num(e.primeros_contactos)));
     }), { minAncho: 900 })));

@@ -8,7 +8,7 @@ from utilerias_sql import db  # noqa: F401  (salta si dev no acepta conexión)
 from utilerias_sql import (
     CIUDAD1, CIUDAD2, INSUF, LLAVES_SENSIBLES, RAISE, ROLES, ROLES_MARGEN, SUC1, SUC2, Z1, Z2,
     como, como_filas, como_todos, como_uno, crear_cliente, crear_usuario, crear_contacto, crear_prospecto, crear_venta,
-    crear_zonas, falla, llaves_recursivas, recalcular, rpc_json, uno, usuarios_por_rol,
+    crear_zonas, falla, falla_su, llaves_recursivas, recalcular, rpc_json, uno, usuarios_por_rol,
 )
 
 SALDOS = {"saldo_total", "saldo_vencido", "saldo_vigente"}
@@ -144,83 +144,61 @@ def test_ficha_prospecto_edn_su_zona(esc):
     assert not SALDOS & set(f)
 
 
-# ---------------------------------------------------------------- solicitudes de corrección (D-19)
+# ---------------------------------------------------------------- solicitudes de corrección (D-19 → D-73)
+# C03-E8 retiró el flujo: ya nadie crea ni atiende solicitudes; la tabla queda como historia, de solo lectura para
+# admin. La edición y su bitácora (cambios_crm) se prueban en test_c03_e8.py.
 INSERTAR_SOL = ("insert into public.solicitudes_correccion (id_crm, campo, valor_actual, valor_propuesto, comentario) "
                 "values ('PRUEBA_C1', 'rfc', 'PRU0001', %s, 'PRUEBA comentario') returning id")
 
 
 @pytest.fixture()
 def solicitudes(esc):
+    """Solicitudes históricas (insertadas como superusuario, una por rol)."""
     cn, u = esc
     ids = {}
     for r in ROLES:
-        ids[r] = como_uno(cn, u[r], INSERTAR_SOL, (f"PRUEBA_RFC_{r}",))
+        ids[r] = uno(cn, "insert into public.solicitudes_correccion (id_crm, campo, valor_actual, valor_propuesto, comentario, "
+                         " solicitante_id) values ('PRUEBA_C1', 'rfc', 'PRU0001', %s, 'PRUEBA comentario', %s) returning id",
+                     (f"PRUEBA_RFC_{r}", u[r]))
     return cn, u, ids
 
 
 @pytest.mark.parametrize("rol", ROLES)
-def test_cualquier_rol_crea_la_suya(solicitudes, rol):
-    cn, u, ids = solicitudes
-    assert ids[rol] is not None
-    assert uno(cn, "select solicitante_id from public.solicitudes_correccion where id = %s", (ids[rol],)) == u[rol]
-    assert uno(cn, "select estado::text from public.solicitudes_correccion where id = %s", (ids[rol],)) == "pendiente"
-
-
-def test_no_crea_a_nombre_de_otro(esc):
+def test_nadie_crea_solicitudes_nuevas(esc, rol):
     cn, u = esc
-    falla(cn, u["edn"], "insert into public.solicitudes_correccion (id_crm, campo, valor_propuesto, solicitante_id) "
-                        "values ('PRUEBA_C1', 'rfc', 'X', %s)", (u["admin"],), exc=INSUF)
-
-
-def test_no_crea_ya_atendida(esc):
-    cn, u = esc
-    falla(cn, u["edn"], "insert into public.solicitudes_correccion (id_crm, campo, valor_propuesto, estado) "
-                        "values ('PRUEBA_C1', 'rfc', 'X', 'corregido')", exc=INSUF)
+    falla(cn, u[rol], INSERTAR_SOL, (f"PRUEBA_RFC_{rol}",), exc=INSUF)
 
 
 def test_campo_fuera_de_lista_cerrada(esc):
     cn, u = esc
-    falla(cn, u["edn"], "insert into public.solicitudes_correccion (id_crm, campo, valor_propuesto) "
-                        "values ('PRUEBA_C1', 'saldo_vencido', 'X')", exc=psycopg.errors.CheckViolation)
+    falla_su(cn, "insert into public.solicitudes_correccion (id_crm, campo, valor_propuesto, solicitante_id) "
+                 "values ('PRUEBA_C1', 'saldo_vencido', 'X', %s)", (u["admin"],), exc=psycopg.errors.CheckViolation)
 
 
 @pytest.mark.parametrize("rol", ROLES)
 def test_visibilidad_solicitudes(solicitudes, rol):
+    """Historia de solo lectura para admin (antes cada quien veía las suyas)."""
     cn, u, ids = solicitudes
     vistas = {r[0] for r in como_todos(cn, u[rol], "select id from public.solicitudes_correccion where id = any(%s)",
                                        (list(ids.values()),))}
-    if rol == "admin":
-        assert vistas == set(ids.values())
-    else:
-        assert vistas == {ids[rol]}
+    assert vistas == (set(ids.values()) if rol == "admin" else set())
 
 
-@pytest.mark.parametrize("rol", [r for r in ROLES if r != "admin"])
-def test_atender_solicitud_solo_admin(solicitudes, rol):
+def test_atender_solicitud_retirada(tx):
+    assert uno(tx, "select count(*) from pg_proc where proname = 'atender_solicitud'") == 0
+
+
+@pytest.mark.parametrize("rol", ROLES)
+def test_solicitudes_nadie_las_cambia(solicitudes, rol):
     cn, u, ids = solicitudes
-    falla(cn, u[rol], "select public.atender_solicitud(%s, 'corregido')", (ids[rol],), exc=RAISE, match="administrador")
-    assert como_filas(cn, u[rol], "update public.solicitudes_correccion set estado = 'corregido' where id = %s",
-                      (ids[rol],)) == 0
-
-
-def test_admin_atiende(solicitudes):
-    cn, u, ids = solicitudes
-    with como(cn, u["admin"]):
-        cn.execute("select public.atender_solicitud(%s, 'corregido')", (ids["edn"],))
-        cn.execute("select public.atender_solicitud(%s, 'rechazado')", (ids["puente"],))
-    fila = cn.execute("select estado::text, atendido_por, atendido_en is not null from public.solicitudes_correccion "
-                      "where id = %s", (ids["edn"],)).fetchone()
-    assert fila == ("corregido", u["admin"], True)
-    assert uno(cn, "select estado::text from public.solicitudes_correccion where id = %s", (ids["puente"],)) == "rechazado"
-    # No se atiende dos veces.
-    falla(cn, u["admin"], "select public.atender_solicitud(%s, 'rechazado')", (ids["edn"],), exc=RAISE, match="ya fue atendida")
+    falla(cn, u[rol], "update public.solicitudes_correccion set estado = 'corregido' where id = %s", (ids[rol],), exc=INSUF)
+    assert uno(cn, "select estado::text from public.solicitudes_correccion where id = %s", (ids[rol],)) == "pendiente"
 
 
 @pytest.mark.parametrize("rol", ROLES)
 def test_solicitudes_sin_delete(solicitudes, rol):
     cn, u, ids = solicitudes
     falla(cn, u[rol], "delete from public.solicitudes_correccion where id = %s", (ids[rol],), exc=INSUF)
-
 
 
 def test_d33_interaccion_con_cliente_de_otra_zona_no_abre_su_ficha(esc):
