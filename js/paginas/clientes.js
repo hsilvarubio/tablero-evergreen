@@ -53,7 +53,9 @@ export async function renderLista(cont, { perfil }) {
     el('div', { class: 'encabezado' },
       el('div', {}, el('h1', {}, 'Clientes y prospectos'),
         el('div', { class: 'sub' }, 'Clientes TYCMORS del CRM y prospectos de la lista objetivo')),
-      ['edn', 'puente', 'admin'].includes(perfil.rol) ? el('a', { class: 'btn btn-primario', href: '#/interaccion' }, '+ Nuevo prospecto') : null),
+      el('div', { class: 'fila' },
+        ['admin', 'direccion', 'comercial', 'puente'].includes(perfil.rol) ? el('a', { class: 'btn', href: '#/sin-edn' }, 'Clientes sin EDN asignado') : null,
+        ['edn', 'puente', 'admin'].includes(perfil.rol) ? el('a', { class: 'btn btn-primario', href: '#/interaccion' }, '+ Nuevo prospecto') : null)),
     filtros, resultados);
 
   async function pintar() {

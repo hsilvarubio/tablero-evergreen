@@ -35,7 +35,8 @@ export async function render(cont) {
             el('span', {}, el('b', {}, c.tabla), el('br'), el('span', { class: 'sub' }, `${fecha(c.fecha)} · ${num(c.renglones)} renglones`))))
             : vacio('Sin cargas registradas')))),
     el('section', { class: 'tarjeta', id: 'cambios-crm', 'aria-labelledby': 'cc-t' },
-      el('h2', { id: 'cc-t' }, 'Cambios por impactar en CRM'),
+      el('div', { class: 'fila entre' }, el('h2', { id: 'cc-t' }, 'Cambios por impactar en CRM'),
+        el('a', { class: 'btn btn-chico', href: '#/sin-edn' }, 'Clientes sin EDN asignado')),
       el('p', { class: 'peq' }, 'Lo que el equipo editó en el CRM beta (clientes y contactos). Descarga el Excel, envíalo a TI y marca lo enviado; al cargar un CRM que ya trae el cambio pasa solo a "Impactado".'),
       seccionCambiosCrm(usr.data.filter((u) => u.activo))));
 }

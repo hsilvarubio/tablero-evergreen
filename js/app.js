@@ -13,6 +13,7 @@ import * as expediente from './paginas/expediente.js';
 import * as entregas from './paginas/entregas.js';
 import * as negociaciones from './paginas/negociaciones.js';
 import * as admin from './paginas/admin.js';
+import * as cuentasNuevas from './paginas/cuentas_nuevas.js';
 
 const app = document.getElementById('app');
 
@@ -27,6 +28,8 @@ ruta('#/expediente/:id', ['admin', 'direccion', 'comercial', 'puente', 'coord_ca
 ruta('#/entregas', ['coord_ca', 'admin'], entregas.render);
 ruta('#/negociaciones', ['admin', 'direccion', 'comercial', 'puente', 'negociacion'], negociaciones.render);
 ruta('#/admin', ['admin'], admin.render);
+ruta('#/cuentas-nuevas', ['admin', 'direccion', 'comercial', 'puente', 'edn'], cuentasNuevas.render);  // D-69
+ruta('#/sin-edn', ['admin', 'direccion', 'comercial', 'puente'], cuentasNuevas.renderSinEdn);  // D-67
 
 // Menú por rol (C01-E3 §4).
 const MENU = {

@@ -6,6 +6,7 @@ import {
 } from '../ui.js';
 import { salir } from '../app.js';
 import { tareaEdn } from './agenda.js';
+import { ligaCuentas } from './cuentas_nuevas.js';
 
 export async function render(cont, ctx) {
   if (ctx.perfil.rol === 'edn') return inicioEdn(cont, ctx);
@@ -44,7 +45,9 @@ async function inicioEdn(cont, { perfil }) {
         lineaMeta('Piezas de mis cuentas nuevas', d.piezas_nuevas, d.meta_piezas, d.cierre_piezas, d),
         el('div', { class: 'fila entre', style: { fontSize: '13px', paddingTop: '4px' } },
           el('span', {}, `Avance del año ${d.anio}`), el('b', {}, `${num(d.cuentas_anio)} de ${d.cuota_anio} cuentas`)),
-        barraProgreso(d.cuentas_anio, d.cuota_anio, true)),
+        barraProgreso(d.cuentas_anio, d.cuota_anio, true),
+        // D-69: cuáles son y por qué (solo las suyas; el servidor lo limita).
+        ligaCuentas('Ver mis cuentas nuevas y por qué cuentan o no', { anio: d.anio, mes: d.mes, lista: 'todas' })),
       el('div', { class: 'rejilla-3' },
         mini('1er contacto sem.', d.primeros_contactos_semana),
         mini('Interacciones sem.', d.interacciones_semana),
@@ -328,11 +331,12 @@ function tarjetaFuente(x, d) {
       linea('Piezas real / meta', `${num(x.piezas)} / ${meta === null || meta === undefined ? '—' : num(meta)}${meta ? ` · ${pct(100 * x.piezas / meta, 0)}` : ''}`),
       linea('Cierre estimado', meta ? `${num(x.cierre)} · ${pct(100 * x.cierre / meta, 0)} de la meta` : num(x.cierre)),
       x.fuente === 'F2'
-        ? linea('Cuentas nuevas', x.meta_clientes === null || x.meta_clientes === undefined ? num(x.cuentas_nuevas) : `${num(x.cuentas_nuevas)} / ${num(x.meta_clientes)}`)
+        ? linea('Cuentas nuevas', ligaCuentas(x.meta_clientes === null || x.meta_clientes === undefined ? num(x.cuentas_nuevas) : `${num(x.cuentas_nuevas)} / ${num(x.meta_clientes)}`,
+            { anio: d.anio, mes: d.mes, fuente: 'F2' }, `Ver las ${num(x.cuentas_nuevas)} cuentas nuevas de F2`))
         : linea('Clientes con venta', `${num(x.clientes)} · ${comparaClientes(x.clientes, x.clientes_ly, x.clientes_ant, d)}`),
       // D-63/D-65: nuevas + recuperables de F2 y F3 (F3 sin meta de número de cuentas).
       x.fuente === 'F3' && x.cuentas_nuevas !== null && x.cuentas_nuevas !== undefined
-        ? linea('Cuentas nuevas', num(x.cuentas_nuevas)) : null,
+        ? linea('Cuentas nuevas', ligaCuentas(num(x.cuentas_nuevas), { anio: d.anio, mes: d.mes, fuente: 'F3' }, `Ver las ${num(x.cuentas_nuevas)} cuentas nuevas de F3`)) : null,
       x.cuentas_nuevas ? el('div', { class: 'peq', style: { textAlign: 'right' } },
         `${num(x.cuentas_nuevas - (x.cuentas_recuperables || 0))} nuevas · ${num(x.cuentas_recuperables || 0)} recuperables`) : null));
 }
@@ -517,14 +521,16 @@ function tablaEdn(filas, d) {
     { titulo: `Interacciones ${d.anio}`, der: true }, { titulo: 'Primeros contactos', der: true }];
   return el('section', { class: 'tarjeta', 'aria-labelledby': 'edn-t' },
     el('h2', { id: 'edn-t' }, `Desempeño por EDN · ${mesLargo(d.mes)} ${d.anio}`),
-    el('div', { class: 'peq' }, 'Cuentas nuevas y recuperables (F2 y F3) que le cuentan a cada EDN: cliente asignado a él por Abreviacion y con su interacción antes de la compra (D-66).'),
+    el('div', { class: 'peq' }, 'Cuentas nuevas y recuperables (F2 y F3) que le cuentan a cada EDN: cliente asignado a él por Abreviacion y con su interacción antes de la compra (D-66). Toca un número para ver cuáles son y por qué.'),
     el('div', { style: { overflowX: 'auto' } }, tabla(cols, filas.map((e) => {
       const m = e.mes || {};
       return el('tr', {},
         el('th', { scope: 'row' }, `${e.nombre} · ${e.zona || 'sin zona'}`),
-        el('td', { class: 'der' }, num(m.cuentas_nuevas)),
+        el('td', { class: 'der' }, ligaCuentas(num(m.cuentas_nuevas), { anio: d.anio, mes: d.mes, edn: e.id, credito: 'true' },
+          `${num(m.cuentas_nuevas)} cuentas nuevas de ${e.nombre}: ver cuáles son`)),
         el('td', { class: 'der' }, num(m.meta_cuentas)), cumpl(m.cuentas_nuevas, m.meta_cuentas),
-        el('td', { class: 'der' }, num(m.piezas)), el('td', { class: 'der' }, num(m.meta_piezas)), cumpl(m.piezas, m.meta_piezas),
+        el('td', { class: 'der' }, ligaCuentas(num(m.piezas), { anio: d.anio, mes: d.mes, edn: e.id, lista: 'todas' },
+          `${num(m.piezas)} piezas de ${e.nombre}: ver cuentas`)), el('td', { class: 'der' }, num(m.meta_piezas)), cumpl(m.piezas, m.meta_piezas),
         el('td', { class: 'der' }, num(m.cierre)),
         el('td', { class: 'der' }, num(e.interacciones)), el('td', { class: 'der' }, num(e.primeros_contactos)));
     }), { minAncho: 900 })));
