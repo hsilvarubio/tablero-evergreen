@@ -3,7 +3,7 @@
 Crédito Express con cierre por bitácora (D-57, T-16) y seguridad de la migración 0016.
 
 Todo dato es sintético (PRUEBA_SQL_*) y vive dentro de `tx`, que siempre se revierte. Las fechas se piden a
-la base (current_date / now() / última venta) para no depender del reloj de Python. Dentro de `tx`, now() es
+la base (public.hoy_negocio() / now() / última venta) para no depender del reloj de Python. Dentro de `tx`, now() es
 constante (inicio de la transacción), así que los bordes de 7 días con timestamptz son exactos.
 """
 from __future__ import annotations
@@ -35,7 +35,7 @@ BASE = {
 
 # ---------------------------------------------------------------- utilerías locales
 def _hoy(cn) -> dt.date:
-    return uno(cn, "select current_date")
+    return uno(cn, "select public.hoy_negocio()")
 
 
 def recalcular(cn) -> None:
@@ -154,7 +154,7 @@ def test_avisos_un_caso_por_tipo_y_sus_bordes(avisos_esc, quien, fn):
 def test_avisos_fecha_enlace_y_texto(avisos_esc):
     cn, u, ids = avisos_esc
     hoy = _hoy(cn)
-    hace7 = uno(cn, "select (now() - interval '7 days')::date")
+    hace7 = uno(cn, "select public.fecha_negocio(now() - interval '7 days')")
     por_exp = avisos_por_exp(cn, u["puente"], "agenda_puente")
     esperado = {
         "nuevo_si": ("nuevo", hoy, "Expediente nuevo"),
@@ -301,7 +301,7 @@ def test_tripartita_contenido_del_renglon(trip):
     assert t["cuenta_id"] == r["cuenta_id"] and t["expediente_id"] == r["expediente_id"]
     assert t["nombre"] == "PRUEBA_SQL_PROS_TRIP" and t["edn"] == "PRUEBA_edn" and t["ejecutiva"].startswith("Ilse")
     assert t["fecha"] == (_hoy(cn) + dt.timedelta(days=2)).isoformat() and t["vencida"] is False
-    cn.execute("update public.tripartitas set fecha = current_date - 1 where id = %s", (r["tripartita_id"],))
+    cn.execute("update public.tripartitas set fecha = public.hoy_negocio() - 1 where id = %s", (r["tripartita_id"],))
     (t,) = [t for t in agenda(cn, u["comercial"], "agenda_comercial")["tripartitas"] if t["id"] == r["tripartita_id"]]
     assert t["vencida"] is True
 
@@ -309,8 +309,8 @@ def test_tripartita_contenido_del_renglon(trip):
 def test_tripartita_de_hoy_no_se_repite_como_compromiso(trip):
     """Verificador C-02 #8: el siguiente paso "Llamada tripartita" sale una sola vez en "Hoy te toca"."""
     cn, u, r = trip
-    cn.execute("update public.interacciones set siguiente_fecha = current_date where cuenta_id = %s", (r["cuenta_id"],))
-    cn.execute("update public.tripartitas set fecha = current_date where id = %s", (r["tripartita_id"],))
+    cn.execute("update public.interacciones set siguiente_fecha = public.hoy_negocio() where cuenta_id = %s", (r["cuenta_id"],))
+    cn.execute("update public.tripartitas set fecha = public.hoy_negocio() where id = %s", (r["tripartita_id"],))
     tipos = [f["tipo"] for f in agenda(cn, u["edn"], "agenda_edn")["filas"] if f.get("cuenta_id") == r["cuenta_id"]]
     assert tipos.count("tripartita") == 1 and "compromiso" not in tipos, tipos
 
@@ -508,8 +508,8 @@ def ce(esc):
     crear_cliente(cn, "PRUEBA_SQL_CE_SZ", "PRUEBA_SQL_CTA_CE_SZ", SIN_ZONA_SUC, subsegmento=GRANDES)
     recalcular(cn)
     cn.execute("insert into public.credito_express (idcliente, cliente, fecha_lista, limite, saldo, vencido) values "
-               "('PRUEBA_SQL_CTA1', 'PRUEBA_SQL_C1 EMPRESA', current_date - 5, 50000, 20000, 3000), "
-               "('PRUEBA_SQL_CTA_CE_SZ', 'PRUEBA_SQL_CE_SZ EMPRESA', current_date - 5, 40000, 10000, 0)")
+               "('PRUEBA_SQL_CTA1', 'PRUEBA_SQL_C1 EMPRESA', public.hoy_negocio() - 5, 50000, 20000, 3000), "
+               "('PRUEBA_SQL_CTA_CE_SZ', 'PRUEBA_SQL_CE_SZ EMPRESA', public.hoy_negocio() - 5, 40000, 10000, 0)")
     k = crear_cuenta(cn, "PRUEBA_SQL_K_CE", Z1, edn_id=u["edn"], id_crm="PRUEBA_SQL_C1")
     x = crear_expediente(cn, k, u["edn"], "inteligencia")
     return cn, u, x
@@ -532,7 +532,7 @@ def test_ce_visible_para_puente_y_sin_zona_es_suyo(ce):
     cn, u, _ = ce
     filas = _ce_puente(cn, u)
     assert set(filas) == {"PRUEBA_SQL_C1", "PRUEBA_SQL_CE_SZ"}
-    lista = uno(cn, "select public.fecha_corta(current_date - 5)")
+    lista = uno(cn, "select public.fecha_corta(public.hoy_negocio() - 5)")
     c1, sz = filas["PRUEBA_SQL_C1"], filas["PRUEBA_SQL_CE_SZ"]
     assert c1["tipo"] == sz["tipo"] == "credito_express"
     assert c1["detalle"] == f"Recabar documentación de Crédito Express · lista del {lista}"
@@ -565,7 +565,7 @@ def test_ce_se_cierra_con_bitacora_entregada_a_cartera(ce):
 
 def test_ce_bitacora_del_mismo_dia_de_la_lista_cierra(ce):
     cn, u, x = ce
-    _bitacora(cn, x, "documentacion_entregada_cartera", "(current_date - 5)::timestamptz + interval '1 hour'", u["puente"])
+    _bitacora(cn, x, "documentacion_entregada_cartera", "((public.hoy_negocio() - 5) + time '01:00') at time zone 'America/Mexico_City'", u["puente"])
     assert "PRUEBA_SQL_C1" not in _ce_puente(cn, u)
 
 
@@ -588,7 +588,7 @@ def test_ce_bitacora_por_no_crm_de_conexion_ca(ce):
     crear_cliente(cn, "PRUEBA_SQL_CE_CA", "PRUEBA_SQL_CTA_CE_CA", SUC1, subsegmento=GRANDES)
     recalcular(cn)
     cn.execute("insert into public.credito_express (idcliente, cliente, fecha_lista) "
-               "values ('PRUEBA_SQL_CTA_CE_CA', 'PRUEBA_SQL', current_date - 2)")
+               "values ('PRUEBA_SQL_CTA_CE_CA', 'PRUEBA_SQL', public.hoy_negocio() - 2)")
     k = crear_cuenta(cn, "PRUEBA_SQL_K_CE_CA", Z1, edn_id=u["edn"])
     x = crear_expediente(cn, k, u["edn"], "conexion_ca", ca_id_crm="PRUEBA_SQL_CE_CA", prop_estatus="ganada")
     assert "PRUEBA_SQL_CE_CA" in _ce_puente(cn, u)
@@ -617,7 +617,7 @@ def test_ce_lista_nueva_posterior_a_la_entrega_reabre(ce):
     cn, u, x = ce
     _bitacora(cn, x, "documentacion_entregada_cartera", "now() - interval '1 day'", u["puente"])
     assert "PRUEBA_SQL_C1" not in _ce_puente(cn, u)
-    cn.execute("update public.credito_express set fecha_lista = current_date where idcliente = 'PRUEBA_SQL_CTA1'")
+    cn.execute("update public.credito_express set fecha_lista = public.hoy_negocio() where idcliente = 'PRUEBA_SQL_CTA1'")
     assert "PRUEBA_SQL_C1" in _ce_puente(cn, u)
 
 
@@ -626,7 +626,7 @@ def test_agenda_comercial_estructura_y_resumen_por_edn(esc):
     cn, u = esc
     r = agenda(cn, u["comercial"], "agenda_comercial")
     assert set(r) == {"datos_al", "avisos", "tripartitas", "edn"}
-    assert r["datos_al"] == uno(cn, "select coalesce(max(fecha), current_date) from public.ventas").isoformat()
+    assert r["datos_al"] == uno(cn, "select coalesce(max(fecha), public.hoy_negocio()) from public.ventas").isoformat()
     edns = {e["nombre"]: e for e in r["edn"]}
     assert {"PRUEBA_edn", "PRUEBA_SQL_edn2"} <= set(edns), sorted(edns)
     mes = edns["PRUEBA_edn"]["mes"]
@@ -736,7 +736,7 @@ def todo(trip):
     """Tripartita + avisos + Crédito Express con límite/saldo/vencido cargados."""
     cn, u, r = trip
     cn.execute("insert into public.credito_express (idcliente, cliente, fecha_lista, limite, saldo, vencido) "
-               "values ('PRUEBA_SQL_CTA1', 'PRUEBA_SQL_C1 EMPRESA', current_date - 5, 50000, 20000, 3000)")
+               "values ('PRUEBA_SQL_CTA1', 'PRUEBA_SQL_C1 EMPRESA', public.hoy_negocio() - 5, 50000, 20000, 3000)")
     k = crear_cuenta(cn, "PRUEBA_SQL_K_D25", Z1, edn_id=u["edn"])
     crear_expediente(cn, k, u["edn"], "por_tomar")
     return cn, u, r

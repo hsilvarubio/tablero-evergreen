@@ -64,7 +64,7 @@ def test_flujo_completo_con_eventos(esc):
     edn, hr, israel = u["edn"], u["puente"], u["coord_ca"]
 
     # 1. EDN marca primer contacto (hace 90 días) → expediente por tomar.
-    r = rpc_json(cn, edn, "select public.registrar_interaccion(%s::jsonb || jsonb_build_object('fecha', current_date - 90))",
+    r = rpc_json(cn, edn, "select public.registrar_interaccion(%s::jsonb || jsonb_build_object('fecha', public.hoy_negocio() - 90))",
                  (json.dumps({**PRIMER_CONTACTO, "prospecto_id": pros}),))
     x = r["expediente_id"]
     assert etapa(cn, x) == "por_tomar"
@@ -78,7 +78,7 @@ def test_flujo_completo_con_eventos(esc):
     # 3. Llena y avanza 3 etapas.
     with como(cn, hr):
         cn.execute("select public.guardar_expediente(%s, jsonb_build_object('pres_medio', 'presencial', "
-                   "'pres_fecha', current_date - 80, 'pres_resultado', 'realizada'))", (x,))
+                   "'pres_fecha', public.hoy_negocio() - 80, 'pres_resultado', 'realizada'))", (x,))
     assert accion(cn, hr, "select public.avanzar_expediente(%s)::text", x) == "inteligencia"
     guardar(cn, hr, x, INTELIGENCIA)
     assert accion(cn, hr, "select public.avanzar_expediente(%s)::text", x) == "propuesta"
@@ -132,7 +132,7 @@ def test_flujo_completo_con_eventos(esc):
     crear_venta(cn, "PRUEBA_CTA1", -60)
     crear_venta(cn, "PRUEBA_CTA1", -20)
     cn.execute("select public.actualizar_incorporacion()")
-    fila = cn.execute("select etapa::text, meses_con_compra, primera_compra = current_date - 60, incorporado_en is not null "
+    fila = cn.execute("select etapa::text, meses_con_compra, primera_compra = public.hoy_negocio() - 60, incorporado_en is not null "
                       "from public.expedientes where id = %s", (x,)).fetchone()
     assert fila == ("incorporado", 2, True, True)
     ult = eventos(cn, x)[-2:]
@@ -274,7 +274,7 @@ def test_edn_ve_su_expediente_pero_no_lo_mueve(esc):
 def _exp_aceptado(cn, u, nombre="PRUEBA_K_INC", validacion="aceptada"):
     k = crear_cuenta(cn, nombre, Z1, id_crm="PRUEBA_C1")
     return crear_expediente(cn, k, u["edn"], "conexion_ca", ca_validacion=validacion, **CONEXION,
-                            campos_sql={"primer_contacto_en": "current_date - 90",
+                            campos_sql={"primer_contacto_en": "public.hoy_negocio() - 90",
                                         "ca_entregado_en": "now() - interval '30 days'"})
 
 
@@ -284,7 +284,7 @@ def test_incorporacion_dos_meses(esc):
     crear_venta(cn, "PRUEBA_CTA1", -70)
     crear_venta(cn, "PRUEBA_CTA1", -25)
     cn.execute("select public.actualizar_incorporacion()")
-    assert cn.execute("select etapa::text, meses_con_compra, primera_compra = current_date - 70 from public.expedientes "
+    assert cn.execute("select etapa::text, meses_con_compra, primera_compra = public.hoy_negocio() - 70 from public.expedientes "
                       "where id = %s", (x,)).fetchone() == ("incorporado", 2, True)
 
 
@@ -306,7 +306,7 @@ def test_incorporacion_ignora_compras_previas_y_venta_cero(esc):
     crear_venta(cn, "PRUEBA_CTA1", -20, venta=0)    # venta 0 no cuenta
     crear_venta(cn, "PRUEBA_CTA1", -15)
     cn.execute("select public.actualizar_incorporacion()")
-    fila = cn.execute("select etapa::text, meses_con_compra, primera_compra = current_date - 15 from public.expedientes "
+    fila = cn.execute("select etapa::text, meses_con_compra, primera_compra = public.hoy_negocio() - 15 from public.expedientes "
                       "where id = %s", (x,)).fetchone()
     assert fila == ("conexion_ca", 1, True)
 
@@ -329,7 +329,7 @@ def test_primera_compra_rpc(esc):
     x = _exp_aceptado(cn, u)
     crear_venta(cn, "PRUEBA_CTA1", -30)
     # primera_compra es interna (revisión de seguridad): se prueba como superusuario y se verifica que la app no la llame.
-    assert uno(cn, "select public.primera_compra(%s) = current_date - 30", (x,)) is True
+    assert uno(cn, "select public.primera_compra(%s) = public.hoy_negocio() - 30", (x,)) is True
     falla(cn, u["puente"], "select public.primera_compra(%s)", (x,), exc=psycopg.errors.InsufficientPrivilege)
 
 
