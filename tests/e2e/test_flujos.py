@@ -125,27 +125,38 @@ def test_e4_busqueda_rapida(pagina, usuarios):
     assert time.time() - t0 < 2.5  # incluye 400 ms de espera del teclado
 
 
-def test_e4_solicitud_de_correccion_llega_al_admin(navegador, servidor, usuarios):
+def test_e4_solicitud_de_correccion_llega_al_admin(navegador, servidor, usuarios, adm):
+    """C03-E8 (D-73) sustituye "Solicitar corrección": el puente edita en la ficha, se ve de inmediato con la marca
+    "pendiente de CRM" y el cambio llega a Admin → "Cambios por impactar en CRM", donde se marca como enviado."""
     ctx = navegador.new_context(viewport={"width": 1440, "height": 900})
     pg = ctx.new_page()
-    entrar(pg, BASE_URL, usuarios["puente"])
-    pg.goto(BASE_URL + "/#/clientes/PRUEBA_1001")
-    pg.click("text=Solicitar corrección de datos")
-    pg.select_option("#corr-campo", "camiones")
-    assert pg.input_value("#corr-actual") == "85"
-    pg.fill("#corr-propuesto", "90")
-    pg.click("text=Enviar solicitud")
-    pg.wait_for_selector("text=Solicitud enviada al administrador.")
-    ctx.close()
-    ctx = navegador.new_context(viewport={"width": 1440, "height": 900})
-    pg = ctx.new_page()
-    entrar(pg, BASE_URL, usuarios["admin"])
-    pg.goto(BASE_URL + "/#/admin")
-    fila = pg.locator(".renglon", has_text="PRUEBA_Transportes Uno").first
-    fila.wait_for()
-    fila.locator("text=Marcar corregido").click()
-    pg.wait_for_selector("text=Atendidas recientemente")
-    ctx.close()
+    try:
+        entrar(pg, BASE_URL, usuarios["puente"])
+        pg.goto(BASE_URL + "/#/clientes/PRUEBA_1001")
+        pg.wait_for_selector("text=Datos del CRM")
+        assert pg.locator("text=Solicitar corrección de datos").count() == 0
+        pg.get_by_role("button", name="Editar parque y dirección").click()
+        pg.fill("#ed-parque_vehicular", "90")
+        pg.fill("#ed-com-unidades", "PRUEBA flujo e4")
+        pg.get_by_role("button", name="Guardar", exact=True).click()
+        pg.wait_for_selector("[data-campo='parque_vehicular'] .chip:text('pendiente de CRM')")
+        assert "90" in pg.locator("[data-campo='parque_vehicular']").inner_text()
+        ctx.close()
+        ctx = navegador.new_context(viewport={"width": 1440, "height": 900})
+        pg = ctx.new_page()
+        entrar(pg, BASE_URL, usuarios["admin"])
+        pg.goto(BASE_URL + "/#/admin")
+        sec = pg.locator("#cambios-crm")
+        fila = sec.locator("tr[data-cambio]", has_text="PRUEBA_Transportes Uno").filter(has_text="Parque vehicular").first
+        fila.wait_for()
+        assert "90" in fila.inner_text() and "PRUEBA_puente" in fila.inner_text()
+        fila.get_by_role("checkbox").check()
+        sec.get_by_role("button", name="Marcar como enviado").click()
+        sec.locator("text=cambios marcados como enviados a TI.").wait_for()
+    finally:
+        ctx.close()
+        _rest(adm, "PATCH", "clientes?id_crm=eq.PRUEBA_1001", json={"parque_vehicular": None},
+              headers={"Prefer": "return=minimal"})
 
 
 # ------------------------------------------------------------------ E5

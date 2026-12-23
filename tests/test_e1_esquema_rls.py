@@ -25,6 +25,7 @@ TABLAS_ESPERADAS = {
     "clientes", "contactos_crm", "ventas", "ventas_hist_mensual", "prospectos", "cargas",
     "cuentas", "interacciones", "expedientes", "expediente_eventos", "credito_bitacora", "negociaciones",
     "solicitudes_correccion",
+    "cambios_crm", "contactos_beta", "edn_abreviacion",  # C03-E8 (D-73)
 }
 
 # Tablas de datos de carga y de operación que ningún rol escribe directo (solo script o RPC).
@@ -65,8 +66,12 @@ def esc(tx):
     crear_interaccion(cn, k2, u["edn2"], -1)
     cn.execute("insert into public.credito_bitacora (expediente_id, estatus, usuario_id) values (%s, 'en_revision', %s)",
                (x1, u["puente"]))
+    # Solicitud histórica (el flujo se retiró en C03-E8; solo como superusuario) y su sucesor, cambios_crm.
     cn.execute("insert into public.solicitudes_correccion (id_crm, campo, valor_propuesto, solicitante_id) "
                "values ('PRUEBA_C1', 'rfc', 'PRUEBA_RFC', %s)", (u["edn"],))
+    cn.execute("insert into public.cambios_crm (id_crm, cuenta, entidad, campo, valor_crm, valor_nuevo, creado_por) "
+               "values ('PRUEBA_C1', 'PRUEBA_CTA1', 'cliente', 'camiones', '40', '41', %s)", (u["inactivo"],))
+    cn.execute("insert into public.contactos_beta (cuenta, nombre) values ('PRUEBA_CTA1', 'PRUEBA Contacto beta')")
     recalcular(cn)
     # La negociación se inserta con el trigger activo: creado_por = auth.uid() (null como superusuario).
     cn.execute("insert into public.negociaciones (cliente_texto, volumen_llantas, responsable_id) "
@@ -394,6 +399,9 @@ def test_credito_bitacora_no_suplanta_usuario(esc):
     "select count(*) from public.sucursales",
     "select count(*) from public.metas",
     "select count(*) from public.solicitudes_correccion",
+    "select count(*) from public.cambios_crm where id_crm like 'PRUEBA_C%'",
+    "select count(*) from public.contactos_beta where cuenta like 'PRUEBA_CTA%'",
+    "select count(*) from public.edn_abreviacion",
 ])
 def test_usuario_inactivo_no_ve_nada(esc, consulta):
     cn, u, _ = esc
