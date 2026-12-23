@@ -152,7 +152,7 @@ def test_e4_solicitud_de_correccion_llega_al_admin(navegador, servidor, usuarios
         assert "90" in fila.inner_text() and "PRUEBA_puente" in fila.inner_text()
         fila.get_by_role("checkbox").check()
         sec.get_by_role("button", name="Marcar como enviado").click()
-        sec.locator("text=cambios marcados como enviados a TI.").wait_for()
+        sec.locator("text=1 cambio marcado como enviado a TI.").wait_for()
     finally:
         ctx.close()
         _rest(adm, "PATCH", "clientes?id_crm=eq.PRUEBA_1001", json={"parque_vehicular": None},

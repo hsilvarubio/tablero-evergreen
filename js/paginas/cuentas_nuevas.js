@@ -22,7 +22,7 @@ export async function render(cont, { query }) {
   const sub = el('p', { class: 'sub' });
   const pestanas = el('div', { role: 'tablist', class: 'pestanas', 'aria-label': 'Qué clientes ver' });
   const caja = el('div', { role: 'tabpanel', id: 'cn-panel', 'aria-labelledby': 'cn-tab-activa' });
-  montar(cont, el('a', { href: '#/tablero', class: 'peq' }, '← Tablero'), titulo, sub, pestanas, caja);
+  montar(cont, el('a', { href: '#/tablero', class: 'liga-tactil' }, '← Tablero'), titulo, sub, pestanas, caja);
 
   let turno = 0;
   async function pintar() {
@@ -45,9 +45,14 @@ export async function render(cont, { query }) {
     }
     const nCuentaEdn = filas.filter((x) => x.cuenta_edn).length;
     const nota = d.edn ? el('p', { class: 'peq' }, 'Las piezas de Desempeño por EDN incluyen también las compras de este mes de cuentas que le contaron en meses anteriores.') : null;
-    const resumen = f.lista !== 'no_cuentan'
-      ? `${num(filas.length)} cuentas · ${num(filas.filter((x) => x.tipo === 'nueva').length)} nuevas · ${num(filas.filter((x) => x.tipo === 'recuperable').length)} recuperables · ${num(nCuentaEdn)} le cuentan a un EDN`
-      : `${num(filas.length)} clientes compraron en el mes y no cuentan como cuenta nueva`;
+    const si = filas.filter((x) => x.cuenta_empresa);
+    const no = filas.length - si.length;
+    const resumen = [
+      si.length ? `${num(si.length)} ${si.length === 1 ? 'cuenta' : 'cuentan'} · ${num(si.filter((x) => x.tipo === 'nueva').length)} nuevas · ${num(si.filter((x) => x.tipo === 'recuperable').length)} recuperables · ${num(nCuentaEdn)} le cuentan a un EDN` : null,
+      no ? `${num(no)} ${no === 1 ? 'compró' : 'compraron'} en el mes y no ${no === 1 ? 'cuenta' : 'cuentan'} como cuenta nueva` : null,
+    ].filter(Boolean).join(' · ');
+    // El tipo (nueva/recuperable) en verde/azul solo si cuenta; si no, en gris.
+    const chipTipo = (x) => chip(TIPO[x.tipo] || x.tipo, !x.cuenta_empresa ? 'gris' : x.tipo === 'recuperable' ? 'azul' : 'verde');
     const cols = [{ titulo: 'Cliente', ancho: '18%' }, { titulo: 'Tipo' }, { titulo: 'Subsegmento' }, { titulo: 'Sucursal de la venta' },
       { titulo: 'EDN asignado' }, { titulo: 'Piezas', der: true }, { titulo: '1ª compra del mes' }, { titulo: 'Última compra previa' },
       { titulo: 'Parque', der: true }, { titulo: '¿Cuenta? ¿Para qué EDN?', ancho: '22%' }];
@@ -58,8 +63,8 @@ export async function render(cont, { query }) {
       // Celular (EDN, 390 px): una tarjeta por cliente.
       montar(caja, el('p', { class: 'peq', role: 'status' }, resumen), nota,
         el('ul', { class: 'col', style: { listStyle: 'none', padding: 0, gap: '8px' } }, filas.map((x) => el('li', { class: 'tarjeta', dataset: { cuenta: x.cuenta } },
-          el('div', { class: 'fila entre' }, x.id_crm ? el('a', { href: `#/clientes/${encodeURIComponent(x.id_crm)}` }, x.cliente) : el('b', {}, x.cliente),
-            chip(TIPO[x.tipo] || x.tipo, x.tipo === 'recuperable' ? 'azul' : x.tipo === 'nueva' ? 'verde' : 'gris')),
+          el('div', { class: 'fila entre' }, x.id_crm ? el('a', { class: 'liga-tactil', href: `#/clientes/${encodeURIComponent(x.id_crm)}` }, x.cliente) : el('b', {}, x.cliente),
+            chipTipo(x)),
           el('div', { class: 'peq' }, `${subsegCorto(x.subsegmento)} · ${x.sucursal || '—'} · ${num(x.piezas)} piezas · 1ª compra ${fecha(x.primera_compra)}`),
           el('div', { class: 'peq' }, `Última compra previa: ${x.ultima_previa ? fecha(x.ultima_previa, true).replace(/^\d+ /, '') : 'ninguna desde 2025'} · parque ${x.parque === null || x.parque === undefined ? 'sin dato' : num(x.parque)}`),
           el('div', { style: { fontSize: '13px' } }, credito(x))))));
@@ -68,7 +73,7 @@ export async function render(cont, { query }) {
     montar(caja, el('p', { class: 'peq', role: 'status' }, resumen), nota,
       el('div', { style: { overflowX: 'auto' } }, tabla(cols, filas.map((x) => el('tr', { dataset: { cuenta: x.cuenta } },
         el('th', { scope: 'row' }, x.id_crm ? el('a', { href: `#/clientes/${encodeURIComponent(x.id_crm)}` }, x.cliente) : x.cliente),
-        el('td', {}, chip(TIPO[x.tipo] || x.tipo, x.tipo === 'recuperable' ? 'azul' : x.tipo === 'nueva' ? 'verde' : 'gris')),
+        el('td', {}, chipTipo(x)),
         el('td', {}, subsegCorto(x.subsegmento)),
         el('td', {}, x.sucursal || '—'),
         el('td', {}, x.edn_asignado || (x.abreviacion ? `${x.abreviacion} (sin EDN)` : 'Sin EDN asignado')),
@@ -89,7 +94,7 @@ export async function renderSinEdn(cont) {
   const zonas = (fil?.zonas || []).map((z) => (typeof z === 'string' ? { valor: z, texto: z } : { valor: z.zona, texto: z.nombre || z.zona }));
   const caja = el('div');
   const resumen = el('p', { class: 'peq', role: 'status' });
-  montar(cont, el('h1', {}, 'Clientes sin EDN asignado'),
+  montar(cont, el('a', { href: '#/clientes', class: 'liga-tactil' }, '← Clientes'), el('h1', {}, 'Clientes sin EDN asignado'),
     el('p', { class: 'sub' }, 'Clientes con Abreviacion vacía o que no corresponde a un EDN. Primero los que son cuenta nueva del mes, luego los que están en agenda y los que compraron Llanta Camión en los últimos 12 meses. Se llenan editando la Abreviacion en la ficha.'),
     el('div', { class: 'fila' }, el('label', { for: 'se-zona' }, 'Zona', selector({ id: 'se-zona', on: { change: (e) => { f.zona = e.target.value; f.pagina = 0; pintar(); } } },
       [{ valor: '', texto: 'Todas' }, ...zonas], ''))),

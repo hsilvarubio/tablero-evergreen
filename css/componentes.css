@@ -191,3 +191,7 @@ h2.seccion { font-size: 20px; border-left: 4px solid var(--rojo, #C8102E); paddi
 .pestana { font: 600 12px var(--f-texto); padding: 6px 14px; min-height: 44px; background: #fff; color: var(--texto); border: 0; cursor: pointer; }
 .pestana[aria-selected="true"] { background: var(--marino); color: #fff; }
 td.ambar { color: var(--chip-ambar); font-weight: 600; }
+
+/* C-03: ligas que también son objetivos táctiles (≥ 44 px) y región de aviso sin hueco cuando está vacía. */
+.liga-tactil { display: inline-flex; align-items: center; min-height: 44px; }
+.aviso-vivo:empty { margin: 0; min-height: 0; }

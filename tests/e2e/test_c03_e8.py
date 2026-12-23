@@ -315,7 +315,7 @@ def test_admin_lista_con_filtros_y_marca_enviado(pagina, usuarios, pendientes):
     fila.wait_for()
     fila.get_by_role("checkbox").check()
     sec.get_by_role("button", name="Marcar como enviado").click()
-    sec.locator("text=1 cambios marcados como enviados a TI.").wait_for()
+    sec.locator("text=1 cambio marcado como enviado a TI.").wait_for()
     _esperar(lambda: sec.locator("tr[data-cambio]", has_text="Código postal").count() == 0, pagina,
              msg="El enviado sigue en la lista de pendientes")
     _filtro(pagina, lambda: pagina.select_option("#cc-estado", "enviado"))

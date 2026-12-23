@@ -107,7 +107,7 @@ export async function renderFicha(cont, { perfil, params }) {
   const recargar = () => renderFicha(cont, { perfil, params });
 
   montar(cont,
-    el('a', { href: '#/clientes' }, '← Clientes'),
+    el('a', { href: '#/clientes', class: 'liga-tactil' }, '← Clientes'),
     el('div', { class: 'dos-col' },
       el('div', { class: 'principal' },
         el('section', { class: 'tarjeta' },

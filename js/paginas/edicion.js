@@ -60,7 +60,7 @@ export function tarjetaDatosCrm(d, recargar) {
   return el('section', { class: 'tarjeta', 'aria-labelledby': 'datos-crm-t' },
     el('h2', { id: 'datos-crm-t' }, 'Datos del CRM'),
     el('p', { class: 'peq' }, 'Lo que edites se ve de inmediato aquí y queda pendiente de impactar en el CRM; el administrador lo envía a TI.'),
-    el('p', { id: 'aviso-edicion', class: 'peq', role: 'status', 'aria-live': 'polite' }),
+    el('p', { id: 'aviso-edicion', class: 'peq aviso-vivo', role: 'status', 'aria-live': 'polite' }),
     SECCIONES.map((s) => seccion(d, s, pend, edit, recargar)));
 }
 
@@ -220,7 +220,7 @@ export function seccionCambiosCrm(usuarios) {
     const { data, error } = await sb.rpc('marcar_cambios_enviados', { p_ids: [...sel] });
     btnEnviar.disabled = false;
     if (error) { montar(msg, mensajeError(textoError(error))); return; }
-    montar(msg, mensajeExito(`${num(data)} cambios marcados como enviados a TI.`));
+    montar(msg, mensajeExito(data === 1 ? '1 cambio marcado como enviado a TI.' : `${num(data)} cambios marcados como enviados a TI.`));
     sel.clear();
     pintar();
   } } }, 'Marcar como enviado');
