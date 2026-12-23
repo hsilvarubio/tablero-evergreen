@@ -75,13 +75,14 @@ language sql immutable
 set search_path = public, pg_temp
 as $$
   select case
-    when nullif(trim(p_valor), '') is null then null
-    when p_campo in ('parque_vehicular', 'camiones') and trim(p_valor) ~ '^-?[0-9]+(\.[0-9]+)?$'
-      then trim(to_char(trim(p_valor)::numeric, 'FM999999999990.999999'), '.')
-    when p_campo = 'cp' then regexp_replace(trim(p_valor), '\.0+$', '')
-    when p_campo in ('email') then lower(trim(p_valor))
-    when p_campo in ('telefono', 'celular') then regexp_replace(p_valor, '[^0-9]', '', 'g')
-    else nullif(upper(trim(regexp_replace(replace(p_valor, '_x000D_', ' '), '\s+', ' ', 'g'))), '') end
+    when x.v = '' then null
+    when p_campo in ('parque_vehicular', 'camiones') and x.v ~ '^-?[0-9]+(\.[0-9]+)?$'
+      then trim(to_char(x.v::numeric, 'FM999999999990.999999'), '.')
+    when p_campo = 'cp' then regexp_replace(x.v, '\.0+$', '')
+    when p_campo in ('email') then lower(x.v)
+    when p_campo in ('telefono', 'celular') then regexp_replace(x.v, '[^0-9]', '', 'g')
+    else upper(regexp_replace(x.v, '\s+', ' ', 'g')) end
+  from (select trim(replace(p_valor, '_x000D_', ' ')) as v) x
 $$;
 revoke execute on function public._valor_norm(text, text) from public, anon, authenticated;
 

@@ -19,7 +19,7 @@ export function texto(v) {
   if (v === null || v === undefined) return null;
   if (typeof v === 'number' && Number.isNaN(v)) return null;
   if (VACIOS_PANDAS.has(v)) return null;
-  const s = String(v).replace(/\s*[\r\n]+\s*/g, ' ').trim();
+  const s = String(v).replace(/_x000D_/g, '\r').replace(/\s*[\r\n]+\s*/g, ' ').trim();
   if (s === '' || ['nan', 'none', '(en blanco)', '(blank)', '(vacío)', '(vacio)', 'nat'].includes(s.toLowerCase())) return null;
   return s;
 }

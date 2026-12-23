@@ -25,19 +25,11 @@ def test_carga_real(pagina, usuarios):
     dif = sum(a != b for a, b in zip(web, script))
     campos = sorted({k for a, b in zip(web, script) if a != b for k in b if a.get(k) != b[k]})
     print("script:", len(script), "· renglones distintos:", dif, campos)
-    # Solo los caracteres que difieren, nunca el texto completo.
-    import collections
-    import difflib
-    casos = collections.Counter()
-    for a, b in zip(web, script):
-        for k in b:
-            if a.get(k) != b[k]:
-                s = difflib.SequenceMatcher(None, str(a.get(k)), str(b[k]), autojunk=False)
-                casos.update((ascii(str(a.get(k))[i:j])[:20], ascii(str(b[k])[m:n])[:20]) for op, i, j, m, n in s.get_opcodes() if op != "equal")
-    print("diferencias (página, script):", casos.most_common(8))
     for r in pagina.locator("#resumen-carga tbody tr").all_inner_texts():
         print("  ", re.sub(r"\s+", " ", r))
-    assert len(web) == len(script) and dif == 0
+    iguales = len(web) == len(script) and dif == 0
+    if not iguales:  # sin assert sobre las listas: pytest imprimiría renglones de clientes
+        raise AssertionError(f"la página y el script no leen lo mismo: {dif} renglones distintos")
     if pagina.locator("#crm-completo").count():
         raise AssertionError("más del 5% dejaría de venir: no se confirma")
     t0 = time.time()

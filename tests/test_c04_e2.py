@@ -134,7 +134,9 @@ def test_marca_por_la_via_del_script(tx, u):
     marcar = "select public.marcar_ausentes_crm('PRUEBA_SQL_%s')"
     assert como_uno(tx, None, marcar % "B", rol_pg="service_role") == -1
     assert como_uno(tx, None, marcar % "A", rol_pg="service_role") == 1
-    assert uno(tx, "select array_agg(id_crm) from public.clientes where no_viene_crm is not null") == ["PRUEBA_SQL_C"]
+    # Conteos, no la lista: si falla no debe imprimir folios reales.
+    assert tx.execute("select count(*), count(*) filter (where id_crm = 'PRUEBA_SQL_C') from public.clientes "
+                      "where no_viene_crm is not null").fetchone() == (1, 1)
     with tx.transaction():
         tx.execute("set local role service_role")
         tx.execute("update public.clientes set cliente = 'PRUEBA_SQL vuelve' where id_crm = 'PRUEBA_SQL_C'")
@@ -149,6 +151,10 @@ def test_retorno_de_carro_de_excel_no_sustituye_lo_editado(tx, u):
     _editado(tx, u["admin"], "A", "Calle 1_x000D_ Centro", "Calle 9", campo="direccion")
     _, con, *_ = _cargar(tx, u["admin"], [_cli("A", direccion="Calle 1 Centro")])
     assert (con["reaplicados"], con["sustituidos"]) == (1, 0)
+    for campo, sucio, limpio in (("telefono", "662 123 4567_x000D_", "6621234567"), ("celular", "6621234567_x000D_", "6621234567"),
+                                 ("email", "a@b.mx_x000D_", "A@b.mx"), ("cp", "83000_x000D_", "83000.0"),
+                                 ("parque_vehicular", "25_x000D_", "25.0"), ("cliente", "_x000D_", None)):
+        assert uno(tx, "select public._valor_norm(%s, %s) is not distinct from public._valor_norm(%s, %s)", (campo, sucio, campo, limpio)), campo
 
 
 def test_el_que_vuelve_queda_vigente(tx, u):
