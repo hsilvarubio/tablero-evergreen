@@ -95,6 +95,8 @@ def test_archivos_del_repo_utf8_sin_bom_ni_doble_codificacion():
             continue
         for n, linea in enumerate(texto.splitlines(), 1):
             m = PATRON_PY.search(linea)
+            if rel == "docs/reportes/C-03-produccion.md":
+                break  # explica la reparación: trae a propósito el texto dañado y la consulta que lo busca
             if m:
                 malos.append(f"{rel}:{n}: {m.group(0).encode('unicode_escape').decode()}")
                 break
