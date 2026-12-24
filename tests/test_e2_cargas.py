@@ -25,7 +25,9 @@ def real(tx):
 
 
 def test_conteo_clientes(real):
-    assert uno(real, "select count(*) from public.clientes") == 38145
+    """Los vigentes son los renglones de la última carga del CRM, sin cifra fija (C04-E5)."""
+    ultima = uno(real, "select renglones from public.cargas where tabla = 'clientes' order by id desc limit 1")
+    assert ultima >= 38145 and uno(real, "select count(*) from public.clientes where no_viene_crm is null and id_crm not like 'PRUEBA%%'") == ultima
 
 
 def test_sin_fila_total_general(real):
@@ -33,8 +35,9 @@ def test_sin_fila_total_general(real):
                      "or id_crm ilike '%total general%'") == 0
 
 
-def test_conteo_ventas_sep_nov(real):
-    assert uno(real, "select count(*) from public.ventas where fecha between '2026-09-01' and '2026-11-30'") == 50010
+def test_conteo_ventas_sep_oct(real):
+    # Noviembre se volvió a cargar en C-02 con el archivo mensual; sus piezas las vigila test_c02_controles_ventas.
+    assert uno(real, "select count(*) from public.ventas where fecha between '2026-09-01' and '2026-10-31'") == 14081 + 16406
 
 
 def test_conteo_contactos(real):
@@ -46,9 +49,10 @@ def test_conteo_prospectos_top(real):
 
 
 def test_cruce_ventas_clientes_100(real):
+    """Meses cerrados. El mes en curso trae clientes dados de alta después del último CRM."""
     huerfanos = uno(real, """
         select count(distinct v.idcliente) from public.ventas v
-        where not exists (select 1 from public.clientes c where c.cuenta = v.idcliente)""")
+        where v.fecha < date '2026-12-01' and not exists (select 1 from public.clientes c where c.cuenta = v.idcliente)""")
     assert huerfanos == 0
 
 
