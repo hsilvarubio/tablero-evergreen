@@ -69,7 +69,6 @@ export async function render(cont, { perfil, query }) {
     montar(pie);
     const lista = el('div', { class: 'col', 'aria-live': 'polite' });
     const buscar = el('input', { id: 'buscar-empresa', type: 'search', placeholder: 'Nombre de la empresa o No. CRM', autocomplete: 'off' });
-    const nueva = formularioNueva();
     const buscarAhora = debounce(async () => {
       const t = buscar.value.trim();
       if (t.length < 2) { montar(lista); return; }
@@ -77,7 +76,7 @@ export async function render(cont, { perfil, query }) {
       const { data, error } = await sb.rpc('buscar_empresas', { p_texto: t });
       if (t !== buscar.value.trim()) return;  // llegó tarde: ya se escribió otra cosa
       if (error) { montar(lista, mensajeError(textoError(error))); return; }
-      if (!data.length) { montar(lista, el('p', { class: 'sub' }, 'No encontramos esa empresa. Puedes darla de alta abajo.')); return; }
+      if (!data.length) { montar(lista, el('p', { class: 'sub' }, 'No encontramos esa empresa. Si es nueva, solicita su alta en el CRM Llyasa y búscala cuando ya aparezca.')); return; }
       montar(lista, data.map((x) => el('button', {
         type: 'button', class: 'tarea', style: { textAlign: 'left', width: '100%', cursor: 'pointer' },
         on: { click: () => elegir(x) },
@@ -89,27 +88,8 @@ export async function render(cont, { perfil, query }) {
     buscar.addEventListener('input', buscarAhora);
     montar(cuerpo,
       el('label', { for: 'buscar-empresa' }, '¿Con qué empresa fue?', buscar),
-      lista,
-      el('details', {}, el('summary', { class: 'sec', style: { cursor: 'pointer', minHeight: '44px', display: 'flex', alignItems: 'center' } }, 'Nueva empresa'), nueva));
+      lista);
     buscar.focus();
-  }
-
-  function formularioNueva() {
-    const nombre = el('input', { id: 'nueva-nombre', required: true });
-    const ciudad = el('input', { id: 'nueva-ciudad' });
-    const sub = el('select', { id: 'nueva-sub' }, el('option', { value: '' }, 'Elige…'),
-      subs.map((s) => el('option', { value: s.subsegmento }, s.corto)));
-    const msg = el('div');
-    return el('div', { class: 'col', style: { paddingTop: '8px' } },
-      el('label', { for: 'nueva-nombre' }, 'Nombre', nombre),
-      el('div', { class: 'rejilla-2' }, el('label', { for: 'nueva-ciudad' }, 'Ciudad', ciudad), el('label', { for: 'nueva-sub' }, 'Subsegmento', sub)),
-      msg,
-      el('button', { type: 'button', class: 'btn', on: { click: () => {
-        if (!nombre.value.trim() || !sub.value) { montar(msg, mensajeError('Escribe el nombre y elige el subsegmento.')); return; }
-        estado.empresa = { tipo: 'nueva', nombre: nombre.value.trim(), ciudad: ciudad.value.trim(), subsegmento: sub.value };
-        estado.ctx = { es_cliente: false, subsegmento: sub.value, unidades: null, ultimo: null, expediente: null, nombre: nombre.value.trim(), contactos: [] };
-        pintarFormulario();
-      } } }, 'Usar esta empresa'));
   }
 
   async function elegir(x) {
@@ -134,13 +114,14 @@ export async function render(cont, { perfil, query }) {
     const cNombre = el('input', { id: 'c-nombre', placeholder: 'Nombre', autocomplete: 'off' });
     const cPuesto = el('input', { id: 'c-puesto', placeholder: 'Puesto', autocomplete: 'off' });
     const cMedio = el('input', { id: 'c-medio', placeholder: 'Celular o correo', autocomplete: 'off' });
+    // D-87: estos datos se guardan solo en la interacción; no crean ni cambian contactos del CRM.
     const nuevoCont = el('div', { class: 'col', style: { gap: '8px' } },
       el('label', { for: 'c-nombre' }, 'Nombre', cNombre),
       el('div', { class: 'rejilla-2' }, el('label', { for: 'c-puesto' }, 'Puesto', cPuesto), el('label', { for: 'c-medio' }, 'Celular o correo', cMedio)));
     const elegir = el('select', { id: 'c-elegir' },
-      contactos.length ? el('option', { value: '' }, 'Elige un contacto guardado…') : null,
+      contactos.length ? el('option', { value: '' }, 'Elige un contacto…') : null,
       contactos.map((c, i) => el('option', { value: String(i) }, [c.nombre, c.puesto].filter(Boolean).join(' · '))),
-      el('option', { value: 'nuevo' }, 'Nuevo contacto'));
+      el('option', { value: 'nuevo' }, 'Otra persona'));
     if (!contactos.length) elegir.value = 'nuevo';
     function alElegir() {
       const v = elegir.value;
@@ -177,7 +158,7 @@ export async function render(cont, { perfil, query }) {
     const expAbierto = ctx.expediente && ctx.expediente.estado !== 'perdido';
     const estadoExp = el('div', { class: 'aviso', role: 'status', id: 'estado-exp' });
 
-    function subActual() { return sub.value || ctx.subsegmento || estado.empresa.subsegmento || ''; }
+    function subActual() { return sub.value || ctx.subsegmento || ''; }
     // D-54: lo que falta para que el expediente se abra solo (la base vuelve a validar al guardar).
     function revisarExp() {
       if (expAbierto) { montar(estadoExp, el('b', {}, 'Ya está con Héctor Real. '), 'Esta interacción queda en el historial del expediente.'); return; }
@@ -229,7 +210,7 @@ export async function render(cont, { perfil, query }) {
     async function enviar() {
       montar(msg);
       if (!tipoVisita.value) { montar(msg, mensajeError('Elige el tipo de visita.')); return; }
-      if (elegir.value === '') { montar(msg, mensajeError('Elige con quién hablaste o captura un contacto nuevo.')); return; }
+      if (elegir.value === '') { montar(msg, mensajeError('Elige con quién hablaste. Si no está en la lista, elige Otra persona.')); return; }
       if (sigPaso.value && !sigFecha.value) { montar(msg, mensajeError('Indica cuándo es el siguiente paso.')); return; }
       const p = {
         // Fecha local: el servidor usa UTC y después de las 18:00 (centro de México) ya sería el día siguiente.
@@ -240,10 +221,7 @@ export async function render(cont, { perfil, query }) {
         acuerdos: acuerdos.value, monto_potencial: monto.value || null,
         unidades: faltanUnid ? unidades.value : null, subsegmento: faltanSub ? (sub.value || null) : null,
       };
-      if (estado.empresa.tipo === 'nueva') {
-        p.nueva = { nombre: estado.empresa.nombre, ciudad: estado.empresa.ciudad, subsegmento: estado.empresa.subsegmento };
-        p.subsegmento = estado.empresa.subsegmento;
-      } else if (estado.empresa.id_crm) p.id_crm = estado.empresa.id_crm;
+      if (estado.empresa.id_crm) p.id_crm = estado.empresa.id_crm;
       else p.prospecto_id = estado.empresa.prospecto_id;
       guardar.disabled = true; guardar.textContent = 'Guardando…';
       const { data, error } = await sb.rpc('registrar_interaccion', { p });

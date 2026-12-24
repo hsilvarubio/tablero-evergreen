@@ -227,7 +227,6 @@ export function seccionCargas(recargar) {
   function mostrarResumenClientes(id, r, repetidos) {
     const confirmar = el('button', { type: 'button', class: 'btn btn-primario', on: { click: () => confirmarClientes(id, r, confirmar) } }, 'Confirmar carga');
     const cancelar = el('button', { type: 'button', class: 'btn', on: { click: async () => { await sb.rpc('carga_cancelar', { p_carga: id }); montar(salida, el('p', { class: 'sub' }, 'Carga cancelada.')); } } }, 'Cancelar');
-    const c = r.conciliacion || {};
     const dato = (t, n) => el('tr', {}, el('th', { scope: 'row' }, t), el('td', { class: 'der' }, num(n)));
     const pocos = r.ya_no_vienen > 0.05 * r.vigentes;
     // Un archivo parcial marcaría como ausentes a clientes vigentes: hay que decir que está completo.
@@ -244,11 +243,6 @@ export function seccionCargas(recargar) {
         dato('Cambian de segmento', r.cambios.segmento), dato('Cambian de subsegmento', r.cambios.subsegmento),
         dato('Cambian de sucursal', r.cambios.sucursal), dato('Cambian de Abreviacion', r.cambios.abreviacion),
         dato('Cambian de parque vehicular', r.cambios.parque_vehicular), dato('Cuentas base afectadas', r.base_afectadas)].filter(Boolean)),
-      tabla([{ titulo: 'Lo editado en el CRM beta' }, { titulo: 'Cuántos', der: true }], [
-        dato('El CRM ya lo trae (impactados)', c.impactados), dato('El CRM lo trae viejo: se conserva lo editado', c.reaplicados),
-        dato('El CRM trae otro valor: gana el CRM (sustituidos)', c.sustituidos), dato('Siguen pendientes en TI', c.abiertos)]),
-      (c.sustituidos_lista || []).length ? el('details', {}, el('summary', {}, 'Ver sustituidos por el CRM'),
-        c.sustituidos_lista.slice(0, 50).map((s) => el('div', { class: 'peq' }, `No. CRM ${s.id_crm} · ${s.campo}: ${s.editado ?? 'vacío'} → ${s.archivo ?? 'vacío'}`))) : null,
       el('div', { class: 'fila' }, confirmar, cancelar)));
   }
 
@@ -267,7 +261,7 @@ export function seccionCargas(recargar) {
         avance.textContent = `Guardando clientes: faltan ${num(faltan)}…`;
         faltan = await rpc('carga_confirmar_clientes');
       }
-      avance.textContent = 'Revisando lo editado en el CRM beta…';
+      avance.textContent = 'Marcando los que ya no vienen…';
       const con = await rpc('carga_conciliar_clientes');
       faltan = con.por_recalcular;
       while (faltan > 0) {
@@ -276,7 +270,7 @@ export function seccionCargas(recargar) {
       }
       avance.textContent = 'Cerrando la carga…';
       const c = await rpc('carga_cerrar_clientes');
-      montar(salida, mensajeExito(`CRM cargado: ${num(c.renglones)} clientes · ${num(con.ausentes_marcados)} marcados porque ya no vienen · ${num(con.reaplicados)} valores editados se conservan.`),
+      montar(salida, mensajeExito(`CRM cargado: ${num(c.renglones)} clientes · ${num(con.ausentes_marcados)} marcados porque ya no vienen.`),
         el('button', { type: 'button', class: 'btn', on: { click: recargar } }, 'Actualizar la lista de cargas'));
     } catch (e) {
       console.error(e);

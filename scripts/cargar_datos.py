@@ -468,15 +468,14 @@ class Carga:
                 "saldo_vigente": numero(f.get("suma_de_saldovig")), "saldo_vencido": numero(f.get("suma_de_saldo_venc")),
                 "saldo_total": numero(f.get("suma_de_saldotot")),
             })
-        # T-31: upsert sin borrar. clientes.cargado_en la pone el servidor (disparador de 0022) para la conciliación. Los clientes que ya no vienen se quedan (E5) y nunca hay un momento con la tabla
-        # vacía; la conciliación de los pasos finales vuelve a aplicar las ediciones pendientes (D-75).
+        # T-31: upsert sin borrar. clientes.cargado_en la pone el servidor (disparador de 0022). Los clientes que ya no vienen se quedan (E5) y nunca hay un momento con la tabla vacía. Manda lo que trae el archivo (D-87).
         self.rest.insertar("clientes", filas, upsert_en="id_crm")
         if dup:
             print(f"  AVISO clientes: {dup} ID repetidos ignorados")
         self.bitacora("clientes", archivo.name, len(filas))
         # C04-E2: los que ya no vienen se quedan, marcados ("No viene en el CRM del ...").
         if filas and not isinstance(self.rest, SinBase):
-            # Si falla se avisa y se sigue: la conciliación de los pasos finales tiene que correr (D-75).
+            # Si falla se avisa y se sigue: los pasos finales tienen que correr.
             try:
                 n = self.rest.rpc("marcar_ausentes_crm", {"p_id_crm": filas[0]["id_crm"]}, espera=ESPERA_RECALCULO)
                 print("  AVISO clientes: más del 5% de los vigentes no viene en el archivo; parece parcial y no se marcó a nadie"
@@ -762,13 +761,7 @@ def recalculos(c, congelar: bool = True) -> None:
         print(f"{time.perf_counter() - t0:.1f} s" + (f" · {r}" if r not in (None, "") and not isinstance(r, dict) else ""), flush=True)
         return r
 
-    # D-75/D-80: primero la conciliación de los cambios editados en el CRM beta (idempotente).
-    r = paso("Conciliando cambios por impactar en CRM", "conciliar_cambios_crm")
-    if isinstance(r, dict):
-        print(f"  impactados {r.get('impactados', 0)} · vueltos a aplicar {r.get('reaplicados', 0)} · "
-              f"sustituidos por el CRM {r.get('sustituidos', 0)} · siguen abiertos en TI {r.get('abiertos', 0)}")
-        for s in (r.get("sustituidos_lista") or [])[:50]:
-            print(f"  SUSTITUIDO (D-80) No. CRM {s.get('id_crm')} · {s.get('campo')}: editado {s.get('editado')!r} → archivo {s.get('archivo')!r}")
+    # D-87: ya no hay ediciones en el CRM beta que conciliar; manda lo que trae el archivo.
     paso("Zonas de clientes, histórico, prospectos y cuentas", "recalcular_zonas_sin_ventas")
     try:
         meses = _meses_de_ventas(c.rest)
