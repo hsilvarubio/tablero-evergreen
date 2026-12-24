@@ -102,6 +102,20 @@ alter table public.cargas_recalculo enable row level security;
 revoke all on public.cargas_recalculo from anon, authenticated;
 grant all on public.cargas_recalculo to service_role;
 
+-- Orden real entre una edición y una carga simultáneas desde Admin (el script sigue con now(): no correrlo mientras se edita): las dos toman la hora ya con el renglón del cliente bloqueado.
+-- Con now() (inicio de la llamada) la carga podía pisar una edición recién guardada sin que la conciliación la viera.
+alter table public.cambios_crm alter column creado_en set default clock_timestamp();
+do $$
+declare v_def text := pg_get_functiondef('public.conciliar_cambios_crm(boolean)'::regprocedure);
+begin
+  if position('reaplicado_en = clock_timestamp()' in v_def) > 0 then return; end if;
+  if position('reaplicado_en = now()' in v_def) = 0 then raise exception 'CRM: no se encontró reaplicado_en en conciliar_cambios_crm'; end if;
+  execute replace(v_def, 'reaplicado_en = now()', 'reaplicado_en = clock_timestamp()');
+end $$;
+
+-- Una carga de clientes no se cierra sin conciliar: lo editado quedaría pisado por el archivo.
+alter table public.cargas_pendientes add column if not exists conciliada boolean not null default false;
+
 create or replace function public.carga_iniciar(p_tipo text, p_archivo text, p_fecha_lista date default null)
 returns uuid
 language plpgsql security definer
@@ -158,8 +172,9 @@ begin
   create temp table if not exists _crm_arch (like public.clientes) on commit drop;
   truncate pg_temp._crm_arch;
   insert into pg_temp._crm_arch (id_crm, cuenta, cliente, segmento, subsegmento, sucursal, abreviacion, parque_vehicular)
-  select f.id_crm, f.cuenta, f.cliente, f.segmento, f.subsegmento, f.sucursal, f.abreviacion, f.parque_vehicular
-  from public._carga_clientes_filas(p_carga) f;
+  select distinct on (f.id_crm) f.id_crm, f.cuenta, f.cliente, f.segmento, f.subsegmento, f.sucursal, f.abreviacion, f.parque_vehicular
+  from public._carga_clientes_filas(p_carga) f where nullif(f.id_crm, '') is not null
+  order by f.id_crm, f.staging_id;  -- repetido: se queda el primero, igual que la página y el script
   analyze pg_temp._crm_arch;
 
   with ab as (  -- los campos editados aquí se cuentan en la conciliación, no como cambios del CRM
@@ -210,11 +225,19 @@ returns int
 language plpgsql security definer
 set search_path = public, pg_temp
 as $$
-declare c public.cargas_pendientes; v_ids bigint[]; v_carga_id bigint; n int;
+declare c public.cargas_pendientes; v_ids bigint[]; v_carga_id bigint; n int; v_hora timestamptz;
 begin
   perform public._exigir_admin();
   c := public._carga_mia(p_carga);
   if c.tipo <> 'clientes' then raise exception 'CRM: Esta carga no es de clientes'; end if;
+  -- Sin ID o repetidos (se queda el primero): fuera desde la primera llamada, para que no dependa de en qué lote caen.
+  delete from public.cargas_staging where id in (
+    select x.id from (select s.id, nullif(s.fila ->> 'id_crm', '') as idc,
+                             row_number() over (partition by s.fila ->> 'id_crm' order by s.id) as n
+                      from public.cargas_staging s where s.carga = p_carga) x
+    where x.idc is null or x.n > 1);
+  update public.cargas_pendientes set conciliada = false where id = p_carga and conciliada
+    and exists (select 1 from public.cargas_staging where carga = p_carga);
   select array_agg(id) into v_ids from (
     select s.id from public.cargas_staging s where s.carga = p_carga order by s.id limit least(greatest(coalesce(p_limite, 3000), 1), 5000)) t;
   if v_ids is null then return 0; end if;
@@ -230,6 +253,10 @@ begin
   from public.cargas_staging s cross join lateral jsonb_populate_record(null::public.clientes, s.fila) x
   where s.id = any (v_ids) and nullif(x.id_crm, '') is not null
   order by x.id_crm, s.id;
+
+  -- Espera a las ediciones en curso de estos clientes; la hora de la carga se toma después (ver arriba).
+  perform 1 from public.clientes k where k.id_crm in (select l.id_crm from pg_temp._crm_lote l) order by k.id_crm for update;
+  v_hora := clock_timestamp();
 
   -- Antes de escribir: qué habrá que recalcular (altas y cambios de cuenta; los de sucursal los ve la conciliación).
   insert into public.cargas_recalculo (tipo, clave)
@@ -250,7 +277,7 @@ begin
     saldo_vigente, saldo_vencido, saldo_total, cargado_en, no_viene_crm)
   select id_crm, cuenta, cliente, rfc, agrupador, segmento, subsegmento, sucursal, asesor, abreviacion, status,
     direccion, colonia, cp, poblacion, parque_vehicular, camiones, potencial_mensual, venta_ult_mes, venta_u365,
-    saldo_vigente, saldo_vencido, saldo_total, now(), null
+    saldo_vigente, saldo_vencido, saldo_total, v_hora, null
   from pg_temp._crm_lote
   on conflict (id_crm) do update set
     cuenta = excluded.cuenta, cliente = excluded.cliente, rfc = excluded.rfc, agrupador = excluded.agrupador, segmento = excluded.segmento,
@@ -288,6 +315,9 @@ begin
   if not exists (select 1 from public.cargas where tabla = 'clientes' and entorno = 'web:' || p_carga::text and renglones > 0) then
     raise exception 'CRM: La carga no tiene clientes guardados';
   end if;
+  -- Nadie edita estos clientes mientras se concilia: otra edición del mismo campo parecería un tercer valor.
+  perform 1 from public.clientes k where k.id_crm in (select x.id_crm from public.cambios_crm x
+    where x.entidad = 'cliente' and x.estado in ('pendiente', 'enviado')) order by k.id_crm for update;
   v_aus := public._marcar_ausentes_crm(c.creado_en, c.fecha_lista);
   v_con := public.conciliar_cambios_crm(false);
   -- Zona por sucursal, por estado real (también clientes sin cuenta del ERP); las ventas de esas cuentas van por partes.
@@ -302,6 +332,7 @@ begin
   from public.clientes cl where k.id_crm = cl.id_crm and cl.zona is not null and k.zona is distinct from cl.zona;
   update public.cuentas k set edn_id = zo.edn_id
   from public.zonas zo where k.zona = zo.zona and k.id_crm is not null and k.edn_id is null and zo.edn_id is not null;
+  update public.cargas_pendientes set conciliada = true where id = p_carga;
   return v_con || jsonb_build_object('ausentes_marcados', v_aus,
     'por_recalcular', (select count(*) from public.cargas_recalculo));
 end $$;
@@ -329,11 +360,12 @@ returns jsonb
 language plpgsql security definer
 set search_path = public, pg_temp
 as $$
-declare v_exp int;
+declare c public.cargas_pendientes; v_exp int;
 begin
   perform public._exigir_admin();
-  if (public._carga_mia(p_carga)).tipo <> 'clientes' then raise exception 'CRM: Esta carga no es de clientes'; end if;
-  if exists (select 1 from public.cargas_staging where carga = p_carga) or exists (select 1 from public.cargas_recalculo) then
+  c := public._carga_mia(p_carga);
+  if c.tipo <> 'clientes' then raise exception 'CRM: Esta carga no es de clientes'; end if;
+  if not c.conciliada or exists (select 1 from public.cargas_staging where carga = p_carga) or exists (select 1 from public.cargas_recalculo) then
     raise exception 'CRM: La carga no ha terminado';
   end if;
   delete from public.cargas_pendientes where id = p_carga;
@@ -342,10 +374,30 @@ begin
     'renglones', (select renglones from public.cargas where tabla = 'clientes' and entorno = 'web:' || p_carga::text));
 end $$;
 
+-- carga_cerrar (0017, ventas y Credito Express): no cierra una carga de clientes.
+create or replace function public.carga_cerrar(p_carga uuid)
+returns jsonb
+language plpgsql security definer
+set search_path = public, pg_temp
+as $$
+declare c public.cargas_pendientes; v_exp int;
+begin
+  perform public._exigir_admin();
+  c := public._carga_mia(p_carga);
+  if c.tipo = 'clientes' then raise exception 'CRM: Esta carga es de clientes'; end if;
+  if exists (select 1 from public.cargas_staging where carga = p_carga) then
+    raise exception 'CRM: Faltan meses por confirmar';
+  end if;
+  delete from public.cargas_pendientes where id = p_carga;
+  v_exp := public.actualizar_incorporacion();
+  return jsonb_build_object('expedientes_revisados', v_exp,
+    'renglones', (select sum(renglones) from public.cargas where entorno = 'web:' || p_carga::text));
+end $$;
+
 do $$
 declare f text;
 begin
-  foreach f in array array['public.carga_iniciar(text, text, date)', 'public.carga_resumen_clientes(uuid)',
+  foreach f in array array['public.carga_cerrar(uuid)', 'public.carga_iniciar(text, text, date)', 'public.carga_resumen_clientes(uuid)',
     'public.carga_confirmar_clientes(uuid, int)', 'public.carga_conciliar_clientes(uuid)',
     'public.carga_recalcular_clientes(uuid)', 'public.carga_cerrar_clientes(uuid)'] loop
     execute format('revoke execute on function %s from public, anon', f);
