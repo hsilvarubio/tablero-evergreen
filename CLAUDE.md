@@ -13,7 +13,7 @@ Es una **beta**: lo más simple que funcione. El CRM definitivo se hará durante
 
 ## Documentos que mandan (léelos antes de cada cola)
 
-1. `docs/decisiones.md`: registro de decisiones D-01…D-32. **Nunca contradigas una decisión registrada.** Si algo la contradice, detente y escala.
+1. `docs/decisiones.md`: registro de decisiones D-01…D-97. **Nunca contradigas una decisión registrada.** Si algo la contradice, detente y escala.
 2. `docs/modelo-datos.md`: tablas, roles, reglas de negocio.
 3. `docs/mockups/*.dc.html`: pantallas aprobadas por el Orquestador. Úsalas como referencia de contenido, textos y estilo (colores, tipografía, componentes). No son código para copiar tal cual: el formato `.dc.html` es del lienzo de diseño.
 4. La cola en curso en `docs/colas/` y sus épicas en `docs/epicas/`.
@@ -111,6 +111,8 @@ Dependencias de Python en `requirements.txt` (instalar con `pip install --user -
 - No instalar Node.js, npm, frameworks ni librerías de UI.
 - No tocar el proyecto de Supabase de producción (ni con scripts ni con la CLI).
 - No guardar estado importante en `localStorage` (solo preferencias de pantalla).
-- No editar datos del ERP desde la app: se piden correcciones (D-19).
+- No editar datos del ERP ni contactos, ni dar de alta clientes o prospectos desde la app: el CRM beta solo lee el CRM Llyasa (D-87).
 - No abrir expediente a Pequeños ni Hombres camión nuevos (D-15).
 - No inventar métricas: si un dato no existe en las cargas, la pantalla lo dice ("sin datos").
+- **No leer secretos ni datos fuente por ningún medio (D-97):** ni `.env*` ni `C:\Datos\**`, con ninguna herramienta ni comando de consola (cat, type, Get-Content, grep, `python -c`…), ni copiarlos a otro lado. Solo los scripts y las pruebas del proyecto los abren por sí mismos, y nunca imprimen su contenido.
+- **El repositorio es público:** ningún nombre de cliente, cuenta, RFC, contacto ni cifra por cliente en archivos versionados (código, pruebas, reportes, mensajes de commit). El detalle va en `privado/`, que no se versiona (D-31).
