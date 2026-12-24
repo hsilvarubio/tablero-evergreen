@@ -1,8 +1,8 @@
 """Utilerías para las pruebas de SQL, RLS y reglas de negocio (C-01).
 
 Todo dato es sintético, con prefijo PRUEBA_, y vive dentro de la transacción del fixture `tx`
-(conftest.py), que siempre se revierte. Las fechas se construyen en SQL relativas a `current_date`
-(la fecha del servidor), nunca en Python.
+(conftest.py), que siempre se revierte. Las fechas se construyen en SQL relativas a `public.hoy_negocio()`
+(el día del negocio, D-85), nunca en Python.
 
 Patrón de errores esperados: `pytest.raises` va AFUERA del bloque `como(...)`. Así el error sale del
 bloque, `como` revierte su savepoint y la transacción externa sigue sana. (Si el `pytest.raises` se
@@ -182,12 +182,12 @@ def crear_prospecto(cn, empresa: str, ciudad: str = CIUDAD1, subsegmento: str = 
 def crear_venta(cn, idcliente: str, dias: int, unidades: float = 10, venta: float = 10000, utilidad: float = 1500,
                 subsegmento: str = GRANDES, segmento: str = "TYCMORS", linea: str = "LlantaCamion",
                 sucursal: str = SUC1, producto: str | None = None) -> None:
-    """Venta sintética en la fecha current_date + dias (dias negativo = pasado)."""
+    """Venta sintética en la fecha public.hoy_negocio() + dias (dias negativo = pasado)."""
     cn.execute(
         "insert into public.ventas (fecha, anio, mes, idcliente, cliente, segmento, subsegmento, linea_negocio, "
         " producto, sucursal, venta, utilidad_bruta, unidades) "
         "select d, extract(year from d)::int, extract(month from d)::int, %s, 'PRUEBA cliente', %s, %s, %s, %s, %s, "
-        " %s, %s, %s from (select current_date + %s::int as d) x",
+        " %s, %s, %s from (select public.hoy_negocio() + %s::int as d) x",
         (idcliente, segmento, subsegmento, linea, producto, sucursal, venta, utilidad, unidades, dias))
 
 
@@ -205,11 +205,11 @@ def crear_venta_en(cn, idcliente: str, anio: int, mes: int, dia: int, **kw) -> N
 
 def crear_hist(cn, idcliente: str, anio_rel: int, mes: int, venta: float, subsegmento: str = GRANDES,
                sucursal: str = SUC1) -> None:
-    """Renglón de ventas_hist_mensual en el año extract(year from current_date) + anio_rel."""
+    """Renglón de ventas_hist_mensual en el año extract(year from public.hoy_negocio()) + anio_rel."""
     cn.execute(
         "insert into public.ventas_hist_mensual (idcliente, cliente, subsegmento, linea_negocio, sucursal, anio, mes, "
         " venta, utilidad_bruta, piezas) "
-        "values (%s, 'PRUEBA cliente', %s, 'LlantaCamion', %s, extract(year from current_date)::int + %s, %s, %s, %s, 10)",
+        "values (%s, 'PRUEBA cliente', %s, 'LlantaCamion', %s, extract(year from public.hoy_negocio())::int + %s, %s, %s, %s, 10)",
         (idcliente, subsegmento, sucursal, anio_rel, mes, venta, venta * 0.15))
 
 
@@ -226,7 +226,7 @@ def crear_cuenta(cn, nombre: str, zona: str | None = Z1, edn_id=None, subsegment
 
 def crear_expediente(cn, cuenta_id, edn_id=None, etapa: str = "por_tomar", **campos) -> uuid.UUID:
     """Expediente insertado como superusuario. Los valores de `campos` son literales; usa
-    `campos_sql` (dict columna -> expresión SQL fija) para fechas relativas a current_date."""
+    `campos_sql` (dict columna -> expresión SQL fija) para fechas relativas a public.hoy_negocio()."""
     campos_sql: dict = campos.pop("campos_sql", {})
     cols = ["cuenta_id", "edn_id", "etapa"] + list(campos)
     vals = [cuenta_id, edn_id, etapa] + list(campos.values())
@@ -242,11 +242,11 @@ def crear_expediente(cn, cuenta_id, edn_id=None, etapa: str = "por_tomar", **cam
 def crear_interaccion(cn, cuenta_id, usuario_id, dias: int = 0, resultado: str = "sin_contacto",
                       contacto_nombre: str | None = None, siguiente_paso: str | None = None,
                       siguiente_dias: int | None = None, primer_contacto: bool = False) -> uuid.UUID:
-    """Interacción insertada como superusuario (fecha = current_date + dias)."""
+    """Interacción insertada como superusuario (fecha = public.hoy_negocio() + dias)."""
     return uno(cn,
                "insert into public.interacciones (cuenta_id, usuario_id, fecha, tipo, resultado, contacto_nombre, "
                " siguiente_paso, siguiente_fecha, marca_primer_contacto) "
-               "values (%s, %s, current_date + %s::int, 'presencial', %s, %s, %s, current_date + %s::int, %s) returning id",
+               "values (%s, %s, public.hoy_negocio() + %s::int, 'presencial', %s, %s, %s, public.hoy_negocio() + %s::int, %s) returning id",
                (cuenta_id, usuario_id, dias, resultado, contacto_nombre, siguiente_paso, siguiente_dias, primer_contacto))
 
 

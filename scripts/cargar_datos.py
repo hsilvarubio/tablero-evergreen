@@ -54,7 +54,8 @@ def texto(v):
         return None
     if isinstance(v, float) and math.isnan(v):
         return None
-    s = re.sub(r"\s*[\r\n]+\s*", " ", str(v)).strip()
+    # _x000D_ es el retorno de carro escapado de Excel; openpyxl lo deja escrito.
+    s = re.sub(r"\s*[\r\n]+\s*", " ", str(v).replace("_x000D_", "\r")).strip()
     if s == "" or s.lower() in ("nan", "none", "(en blanco)", "(blank)", "(vacío)", "(vacio)", "nat"):
         return None
     return s
@@ -473,6 +474,15 @@ class Carga:
         if dup:
             print(f"  AVISO clientes: {dup} ID repetidos ignorados")
         self.bitacora("clientes", archivo.name, len(filas))
+        # C04-E2: los que ya no vienen se quedan, marcados ("No viene en el CRM del ...").
+        if filas and not isinstance(self.rest, SinBase):
+            # Si falla se avisa y se sigue: la conciliación de los pasos finales tiene que correr (D-75).
+            try:
+                n = self.rest.rpc("marcar_ausentes_crm", {"p_id_crm": filas[0]["id_crm"]}, espera=ESPERA_RECALCULO)
+                print("  AVISO clientes: más del 5% de los vigentes no viene en el archivo; parece parcial y no se marcó a nadie"
+                      if n == -1 else f"  clientes que dejaron de venir en este CRM (marcados): {n}")
+            except Exception as e:  # noqa: BLE001
+                print(f"  AVISO clientes: no se marcaron los que ya no vienen ({type(e).__name__}: {str(e)[:200]})")
         return filas
 
     # --- contactos ---

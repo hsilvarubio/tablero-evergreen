@@ -2,7 +2,7 @@
 campos del formato de Armando (guardar_datos_comercial), competencia (expediente_competencia) y kanban v2.
 
 Todo dato es sintético (PRUEBA_SQL_*) y vive dentro de `tx`, que siempre se revierte. Las fechas se piden a
-la base (current_date) para no depender del reloj de Python.
+la base (public.hoy_negocio()) para no depender del reloj de Python.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ NO_PUENTE = [r for r in ROLES if r not in ("puente", "admin")]
 
 # ---------------------------------------------------------------- utilerías locales
 def _dia(cn, n: int) -> str:
-    return (uno(cn, "select current_date") + dt.timedelta(days=n)).isoformat()
+    return (uno(cn, "select public.hoy_negocio()") + dt.timedelta(days=n)).isoformat()
 
 
 def payload(cn, **cambios) -> dict:
@@ -290,11 +290,11 @@ def test_kanban_entregado_hr_y_proxima_accion(esc):
     cn, u, _ = esc
     k = crear_cuenta(cn, "PRUEBA_SQL_KAN_PROX", Z1, edn_id=u["edn"])
     x = crear_expediente(cn, k, u["edn"], "presentacion", monto_potencial_mes=12345.5,
-                         proxima_accion="PRUEBA_SQL Llamar al dueño", campos_sql={"proxima_fecha": "current_date + 4",
+                         proxima_accion="PRUEBA_SQL Llamar al dueño", campos_sql={"proxima_fecha": "public.hoy_negocio() + 4",
                                                                                  "creado_en": "now() - interval '9 days'"})
     fila = como_todos(cn, u["puente"], "select entregado_hr, monto_potencial_mes, proxima_accion, proxima_fecha "
                                        "from public.kanban_expedientes() where id = %s", (x,))
-    creado, fecha = todos(cn, "select creado_en, current_date + 4 from public.expedientes where id = %s", (x,))[0]
+    creado, fecha = todos(cn, "select creado_en, public.hoy_negocio() + 4 from public.expedientes where id = %s", (x,))[0]
     assert fila and fila[0][0] == creado
     assert float(fila[0][1]) == 12345.5 and fila[0][2] == "PRUEBA_SQL Llamar al dueño" and fila[0][3] == fecha
 

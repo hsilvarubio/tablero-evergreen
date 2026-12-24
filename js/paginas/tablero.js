@@ -5,7 +5,8 @@ import {
   mensajeError, textoError, cargando, selector, tabla, subsegCorto,
 } from '../ui.js';
 import { salir } from '../app.js';
-import { tareaEdn } from './agenda.js';
+import { listaTareas } from './agenda.js';
+import { controlVista } from '../lista.js';
 import { ligaCuentas } from './cuentas_nuevas.js';
 
 export async function render(cont, ctx) {
@@ -25,6 +26,8 @@ async function inicioEdn(cont, { perfil }) {
   const sc = ag.data.semana_campo;
   const mes = mesLargo(d.mes);
   const caja = el('div', { class: 'col', style: { gap: '8px' } });
+  const control = controlVista('agenda', 'Cómo ver tus pendientes');
+  cont.classList.add('ancho-total');
 
   montar(cont,
     el('header', { class: 'movil-cab' },
@@ -54,9 +57,9 @@ async function inicioEdn(cont, { perfil }) {
         mini('Ganadas (1ª compra) mes', d.ganadas_mes)),
       sc ? null : el('button', { type: 'button', class: 'btn btn-bloque', id: 'btn-campo', on: { click: () => formCampo(caja) } }, 'Semana de campo'),
       caja,
-      el('div', { class: 'fila entre', style: { paddingTop: '4px' } }, el('h2', {}, 'Hoy te toca'),
-        el('span', { class: 'peq' }, sc ? `solo ${sc.plaza}` : 'por prioridad')),
-      tareas.length ? el('div', { class: 'col', style: { gap: '8px' }, id: 'hoy-te-toca' }, tareas.slice(0, 20).map((f, i) => tareaEdn(f, i + 1)))
+      el('div', { class: 'lista-cab', style: { paddingTop: '4px' } }, el('h2', {}, 'Hoy te toca'),
+        el('span', { class: 'peq' }, sc ? `solo ${sc.plaza}` : 'por prioridad'), control.nodo),
+      tareas.length ? el('div', { id: 'hoy-te-toca' }, listaTareas(tareas.slice(0, 20), control))
         : vacio(sc ? 'No hay pendientes en esta plaza.' : 'No tienes pendientes. Registra una interacción para empezar.')));
 }
 
@@ -302,9 +305,25 @@ function nivelPilar(d) {
       p.base_provisional ? el('div', { class: 'peq ambar', style: { fontWeight: 600 } },
         `Base provisional (meses disponibles: ${(p.base_meses || '').split(',').filter(Boolean).map((m) => { const [a, mm] = m.split('-').map(Number); return `${mesCorto(mm)} ${a}`; }).join(', ') || 'ninguno'})`) : null),
     el('div', { class: 'fuentes' }, fuentes.map((x) => tarjetaFuente(x, d))),
+    otrosFuentes(p.otros, d),
     el('div', { class: 'dos-col' },
       el('div', { class: 'principal' }, tablaSubsegmentos({ ...d, subsegmentos: p.subsegmentos, kpi: k })),
       el('div', { class: 'lateral' }, embudo(p.embudo || {}), mezclaTarjeta(p.mezcla))));
+}
+
+/** D-82: lo que no es F1, F2 ni F3; las cuentas nuevas de F2 sin crédito a un EDN van etiquetadas, con su lista. */
+function otrosFuentes(o, d) {
+  if (!o) return null;
+  const s = o.sin_edn || {};
+  const texto = `${num(s.cuentas)} ${s.cuentas === 1 ? 'cuenta' : 'cuentas'} · ${num(s.piezas)} piezas`;
+  // La lista es de toda la empresa: solo se liga sin filtro de lugar y a los roles que la pueden abrir.
+  const ligable = d.desglose_visible && d.total?.meta_aplica;
+  return el('section', { class: 'tarjeta gris', id: 'otros-fuentes', 'aria-label': 'Otros' },
+    el('div', { class: 'col', style: { gap: '6px', fontSize: '13px' } },
+      el('div', {}, el('b', {}, 'Otros: '), `${num(o.piezas)} piezas · cuentan en el total, sin meta propia`),
+      o.aplica ? el('div', {}, el('b', {}, 'Cuentas nuevas sin EDN: '),
+        ligable ? ligaCuentas(texto, { anio: d.anio, mes: d.mes, fuente: 'F2', lista: 'sin_edn' }, `Cuentas nuevas sin EDN: ${texto}. Ver cuáles son y por qué`) : texto,
+        el('div', { class: 'peq' }, `Compraron por primera vez o regresaron, pero no le cuentan a un EDN. Desde ${mesCorto(Number(o.desde.slice(5, 7)))} ${o.desde.slice(0, 4)}, F2 solo suma cuentas con crédito a un EDN.`)) : null));
 }
 
 function tarjetaFuente(x, d) {
@@ -317,7 +336,7 @@ function tarjetaFuente(x, d) {
     on: { click: () => { vista = v; tabs.forEach((b, i) => b.setAttribute('aria-selected', String(['mes', 'anio'][i] === v))); pintarG(); } },
   }, v === 'mes' ? 'Mes' : 'Año'));
   function pintarG() {
-    montar(cuerpo, vista === 'mes' ? graficaMes(x, d) : graficaAnio(x));
+    montar(cuerpo, vista === 'mes' ? graficaMes(x, d) : graficaAnio(x, d));
     panel.setAttribute('aria-labelledby', `${id}-${vista}`);
   }
   pintarG();
@@ -380,8 +399,12 @@ function graficaMes(x, d) {
 }
 
 /** Año: piezas por mes contra la meta de cada mes. */
-function graficaAnio(x) {
-  const meses = (x.meses || []);
+function graficaAnio(x, d) {
+  // Desde D-82, un mes ya cargado sin cuentas con crédito a un EDN es un 0 real, no un mes sin datos.
+  const cargado = (m) => (d.pilar?.fuentes || []).some((f) => (f.meses || []).some((k) => k.anio === m.anio && k.mes === m.mes && k.piezas !== null));
+  const f2Edn = (d.pilar?.otros?.desde || '9999').slice(0, 7);
+  const meses = (x.meses || []).map((m) => (x.fuente === 'F2' && m.piezas === null && cargado(m)
+    && `${m.anio}-${String(m.mes).padStart(2, '0')}` >= f2Edn ? { ...m, piezas: 0 } : m));
   const tope = Math.max(10, ...meses.map((m) => Number(m.piezas || 0)), ...meses.map((m) => Number(m.meta || 0))) * 1.05;
   const paso = (G.x1 - G.x0) / Math.max(meses.length, 1);
   const y = (v) => G.y0 - (v / tope) * (G.y0 - G.y1);
@@ -389,8 +412,11 @@ function graficaAnio(x) {
   return svg('svg', { viewBox: `0 0 ${G.W} ${G.H}`, role: 'img', 'aria-label': `${x.fuente}, piezas por mes: ${desc || 'sin ventas'}. Meta en marca roja.` },
     ejeY(tope, y),
     meses.map((m, i) => [
-      m.piezas !== null ? svg('rect', { x: G.x0 + paso * i + paso * 0.2, y: y(m.piezas), width: paso * 0.6, height: Math.max(0, G.y0 - y(m.piezas)), rx: 2, fill: '#1F5FAF' },
+      m.piezas !== null && Number(m.piezas) > 0 ? svg('rect', { x: G.x0 + paso * i + paso * 0.2, y: y(m.piezas), width: paso * 0.6, height: Math.max(0, G.y0 - y(m.piezas)), rx: 2, fill: '#1F5FAF' },
         svg('title', {}, `${mesLargo(m.mes)} ${m.anio}: ${num(m.piezas)}`)) : null,
+      // Cero o neto negativo (más devoluciones que ventas): sin barra, pero con su número.
+      m.piezas !== null && Number(m.piezas) <= 0 ? svg('text', { x: G.x0 + paso * i + paso / 2, y: G.y0 - 5, 'text-anchor': 'middle', 'font-family': 'Inter', 'font-size': 9, fill: '#5B6676' }, num(m.piezas)) : null,
+      m.piezas === null ? svg('text', { transform: `translate(${G.x0 + paso * i + paso / 2 + 3} ${G.y0 - 6}) rotate(-90)`, 'font-family': 'Inter', 'font-size': 9, fill: '#5B6676' }, 'sin datos') : null,
       m.meta ? svg('line', { x1: G.x0 + paso * i + paso * 0.1, x2: G.x0 + paso * (i + 0.9), y1: y(m.meta), y2: y(m.meta), stroke: '#C8102E', 'stroke-width': 2.5 }) : null,
     ]),
     svg('g', { 'font-family': 'Inter', 'font-size': 9, fill: '#5B6676', 'text-anchor': 'middle' },
@@ -402,9 +428,14 @@ function claseMargen(m, obj) {
   return m >= obj ? 'verde' : 'ambar';
 }
 
+/** Encabezado en renglones fijos: cada parte no se parte. */
+function enLineas(...partes) {
+  return partes.map((p, i) => [i ? ' ' : null, el('span', { style: { whiteSpace: 'nowrap' } }, p)]);
+}
+
 function tablaSegmentos(filas, d, k) {
-  const cols = [{ titulo: 'Segmento', ancho: '34%' }, { titulo: 'Clientes', der: true }, { titulo: 'Llantas', der: true },
-    d.margen_visible ? { titulo: `Margen % (obj. ${num(d.margen_objetivo)})`, der: true } : null, { titulo: `vs ${mesCorto(d.ant_mes)}`, der: true }].filter(Boolean);
+  const cols = [{ titulo: 'Segmento' }, { titulo: 'Clientes', der: true }, { titulo: 'Llantas', der: true },
+    d.margen_visible ? { titulo: enLineas('Margen %', `(obj. ${num(d.margen_objetivo)})`), der: true } : null, { titulo: `vs ${mesCorto(d.ant_mes)}`, der: true }].filter(Boolean);
   const cuerpo = filas.map((s) => {
     const v = variacion(s.llantas, s.llantas_ant);
     return el('tr', {},
@@ -417,7 +448,7 @@ function tablaSegmentos(filas, d, k) {
     el('td', { class: 'der' }, num(k.llantas)), d.margen_visible ? el('td', { class: ['der', claseMargen(k.margen_pct, d.margen_objetivo)] }, pct(k.margen_pct)) : null, el('td'));
   return el('section', { class: 'tarjeta lateral', 'aria-labelledby': 'seg-t' },
     el('h2', { id: 'seg-t' }, `Por segmento · ${mesLargo(d.mes)}`),
-    tabla(cols, cuerpo, { pie }),
+    el('div', { style: { overflowX: 'auto' } }, tabla(cols, cuerpo, { pie, compacta: true })),
     d.margen_visible ? el('div', { class: 'peq' }, `Verde: cumple el margen objetivo de ${pct(d.margen_objetivo)}; ámbar: debajo.`) : null);
 }
 
@@ -453,7 +484,7 @@ function embudo(e) {
     meta ? barraProgreso(v, meta, roja) : null);
   return el('section', { class: 'tarjeta', 'aria-labelledby': 'emb-t' },
     el('h2', { id: 'emb-t' }, 'Embudo de cuentas nuevas'),
-    el('div', { class: 'peq' }, 'Solo cuentas que no son base (F2 y nuevas de F3).'),
+    el('div', { class: 'peq' }, 'Solo cuentas que no son base (F2 y nuevas de F3). Desde dic 2026, las ganadas de F2 necesitan crédito a un EDN.'),
     el('div', { class: 'col', style: { fontSize: '13px', gap: '10px' } },
       fila('Prospectos con interacción', e.con_interaccion, 500),
       fila('Llegaron a propuesta', e.propuesta, 400),
@@ -492,8 +523,8 @@ function tablaSubsegmentos(d) {
   const cumpl = (real, meta) => el('td', { class: ['der', meta && real >= meta && 'verde'] }, meta ? pct(100 * real / meta, 0) : '—');
   const cols = [{ titulo: 'Subsegmento', ancho: '18%' }, { titulo: 'Clientes', der: true }, { titulo: 'Llantas', der: true },
     { titulo: 'Meta', der: true }, { titulo: '% cumpl.', der: true }, { titulo: 'Cierre est.', der: true },
-    { titulo: 'Llantas/cliente', der: true }, d.margen_visible ? { titulo: `Margen % (obj. ${num(d.margen_objetivo)})`, der: true } : null,
-    { titulo: 'Mezcla HK / GY / Econ. %', der: true }, { titulo: `vs ${mesCorto(d.ant_mes)}`, der: true }].filter(Boolean);
+    { titulo: 'Llantas/cliente', der: true }, d.margen_visible ? { titulo: enLineas('Margen %', `(obj. ${num(d.margen_objetivo)})`), der: true } : null,
+    { titulo: enLineas('Mezcla', 'HK / GY / Econ. %'), der: true }, { titulo: `vs ${mesCorto(d.ant_mes)}`, der: true }].filter(Boolean);
   const cuerpo = filas.map((s) => el('tr', {},
     el('th', { scope: 'row' }, s.corto || subsegCorto(s.subsegmento)),
     el('td', { class: 'der' }, num(s.clientes)), el('td', { class: 'der' }, num(s.llantas)),
@@ -509,7 +540,7 @@ function tablaSubsegmentos(d) {
     el('td', { class: 'der' }, mezcla({ hankook: tot.hk, goodyear: tot.gy, economica: tot.ec })), varCelda(tot.llantas, tot.ant));
   return el('section', { class: 'tarjeta', 'aria-labelledby': 'sub-t' },
     el('h2', { id: 'sub-t' }, `Por subsegmento · ${mesLargo(d.mes)} ${d.anio}`),
-    el('div', { style: { overflowX: 'auto' } }, tabla(cols, cuerpo, { minAncho: 900, pie })),
+    el('div', { style: { overflowX: 'auto' } }, tabla(cols, cuerpo, { minAncho: 740, pie, compacta: true })),
     d.margen_visible ? el('div', { class: 'peq' }, 'Margen = utilidad bruta con el costo de facturación (costo del inventario al facturar), no costo de reposición (D-23).') : null);
 }
 

@@ -45,11 +45,19 @@ async function recargarEn(recargar, selector, texto) {
 
 const marcaPendiente = (p) => chip(p.estado === 'enviado' ? 'enviado a TI' : 'pendiente de CRM', 'ambar');
 
+/** Abreviaciones de EDN inactivos (D-81). Si no se pueden leer, solo se pierde la distinción. */
+export async function leerInactivas() {
+  const { data } = await sb.rpc('abreviaciones_inactivas');
+  return data || [];
+}
+/** Texto de una Abreviacion que no le cuenta a nadie. */
+export const sinEdn = (abrev, inactivas) => ((inactivas || []).includes(String(abrev).trim().toUpperCase()) ? 'EDN inactivo' : 'sin EDN');
+
 function valorVisible(d, campo) {
   const v = d[campo];
   if (v === null || v === undefined || v === '') return '—';
   if (campo === 'parque_vehicular' || campo === 'camiones') return num(v);
-  if (campo === 'abreviacion') return d.edn_abreviacion ? `${v} · ${d.edn_abreviacion}` : `${v} · sin EDN`;
+  if (campo === 'abreviacion') return `${v} · ${d.edn_abreviacion || sinEdn(v, d.inactivas)}`;
   return String(v);
 }
 

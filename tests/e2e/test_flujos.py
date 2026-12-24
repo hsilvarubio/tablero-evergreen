@@ -269,6 +269,7 @@ def test_e6_puente_toma_y_coord_ca_ve_bandeja(navegador, servidor, usuarios, adm
     entrar(pg, BASE_URL, usuarios["puente"])
     pg.goto(BASE_URL + "/#/incorporacion")
     # C02-E4 (D-56): columnas en el orden del formato de Comercial; el expediente nuevo en "Prospecto Nuevo".
+    pg.locator(".vista-lista [data-vista=tarjetas]").click()  # C04-E3: en computadora abre como tabla
     pg.wait_for_selector(".columna")
     cols = [t.split("\n")[0].strip() for t in pg.locator(".columna-cab").all_inner_texts()]
     assert cols == ["Prospecto Nuevo", "En Seguimiento", "Cotización Enviada", "En Negociación", "OK Venta",

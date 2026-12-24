@@ -22,7 +22,7 @@ def tablero(tx):
     crear_zonas(cn)
     u = usuarios_por_rol(cn)
     anio, mes = cn.execute("select extract(year from d)::int, extract(month from d)::int "
-                           "from (select (date_trunc('month', current_date) - interval '1 month')::date as d) x").fetchone()
+                           "from (select (date_trunc('month', public.hoy_negocio()) - interval '1 month')::date as d) x").fetchone()
     crear_cliente(cn, "PRUEBA_C1", "PRUEBA_CTA1", SUC1, subsegmento=GRANDES)
     crear_cliente(cn, "PRUEBA_C1M", "PRUEBA_CTA1M", SUC1, subsegmento=MACRO)
     crear_cliente(cn, "PRUEBA_C1P", "PRUEBA_CTA1P", SUC1, subsegmento=PEQUENOS)
@@ -182,7 +182,7 @@ def agenda(tx):
     k = {}
     # 1) confirmar presentación (Héctor Real la agendó para mañana)
     k[1] = crear_cuenta(cn, "PRUEBA_AG1", Z1, edn_id=e)
-    crear_expediente(cn, k[1], e, "presentacion", pres_resultado="agendada", campos_sql={"pres_fecha": "current_date + 1"})
+    crear_expediente(cn, k[1], e, "presentacion", pres_resultado="agendada", campos_sql={"pres_fecha": "public.hoy_negocio() + 1"})
     # 2) pasar a Héctor Real: interlocutor interesado, sin expediente
     k[2] = crear_cuenta(cn, "PRUEBA_AG2", Z1, edn_id=e)
     crear_interaccion(cn, k[2], e, 0, "con_interlocutor_interesado", contacto_nombre="PRUEBA Interlocutor",
@@ -289,7 +289,7 @@ def agenda_hr(tx):
     x = {
         "tomar": exp("PRUEBA_HR1", "por_tomar"),
         "presentacion": exp("PRUEBA_HR2", "presentacion", responsable_id=hr, pres_resultado="agendada",
-                            pres_medio="presencial", campos_sql={"pres_fecha": "current_date"}),
+                            pres_medio="presencial", campos_sql={"pres_fecha": "public.hoy_negocio()"}),
         "agendar": exp("PRUEBA_HR3", "presentacion", responsable_id=hr, pres_resultado="por_agendar"),
         "conectar": exp("PRUEBA_HR4", "propuesta", responsable_id=hr, prop_estatus="ganada", prop_volumen_mes=50,
                         prop_precio_condiciones="PRUEBA"),

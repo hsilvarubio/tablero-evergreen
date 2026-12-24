@@ -171,7 +171,7 @@ export async function render(cont, { perfil, query }) {
       conPunto(`participan ${[trip.edn || 'el EDN', trip.comercial || 'Armando', trip.puente || 'Héctor Real', trip.ejecutiva || 'la ejecutiva de negociación'].join(', ')}`));
     sigPaso.addEventListener('change', () => { avisoTrip.hidden = sigPaso.value !== 'Llamada tripartita'; revisarExp(); });
     const acuerdos = el('textarea', { id: 'acuerdos', rows: 2 });
-    const monto = el('input', { id: 'monto', type: 'number', inputmode: 'numeric', min: 0, placeholder: '$' });
+    const monto = el('input', { id: 'monto', type: 'number', inputmode: 'numeric', min: 0, placeholder: 'Opcional' });
     const nota = el('input', { id: 'nota' });
     const msg = el('div', { 'aria-live': 'assertive' });
     const expAbierto = ctx.expediente && ctx.expediente.estado !== 'perdido';
@@ -221,7 +221,7 @@ export async function render(cont, { perfil, query }) {
       avisoTrip,
       el('label', { for: 'acuerdos' }, 'Acuerdos / Compromisos', acuerdos),
       el('div', { class: 'rejilla-2' },
-        el('label', { for: 'monto' }, 'Monto potencial de compra al mes ($) · opcional', monto),
+        el('label', { for: 'monto' }, 'Monto potencial al mes ($)', monto),
         el('label', { for: 'nota' }, 'Nota (opcional)', nota)),
       estadoExp);
     revisarExp();

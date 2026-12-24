@@ -14,7 +14,8 @@
 .contenido { max-width: var(--ancho-max); margin: 0 auto; padding: var(--e-5); display: flex; flex-direction: column; gap: var(--e-4); }
 .encabezado { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--e-3); }
 .encabezado .sub { margin-top: 4px; }
-.filtros { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.filtros { display: flex; flex-wrap: wrap; gap: var(--e-2); min-width: 0; }
+.filtros > * { max-width: 100%; }
 
 /* ---------- Celular (EDN) ---------- */
 .movil { max-width: 520px; margin: 0 auto; min-height: 100vh; padding-bottom: 84px; }
@@ -117,7 +118,7 @@ textarea { resize: vertical; }
 .kanban { display: grid; grid-template-columns: repeat(8, minmax(150px, 1fr)); gap: 10px; min-width: calc(8 * 150px + 7 * 10px); align-items: start; }
 .columna { background: var(--columna); border-radius: var(--r-medio); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .columna.por-tomar { background: #FBE9EC; }
-.columna-cab { display: flex; justify-content: space-between; align-items: baseline; font: 700 14px var(--f-titulo); padding: 2px 4px 4px; }
+.columna-cab { display: flex; gap: 6px; justify-content: space-between; align-items: baseline; font: 700 14px var(--f-titulo); padding: 2px 4px 4px; }
 .columna-cab span { font: 600 12px var(--f-texto); color: var(--texto-2); }
 .ficha { display: block; background: #fff; border: 1px solid var(--borde); border-radius: var(--r-chico); padding: 10px; text-decoration: none; color: var(--texto); font-size: 12px; line-height: 1.4; }
 .ficha:hover { color: var(--texto); border-color: var(--enlace); }
@@ -187,7 +188,7 @@ h2.seccion { font-size: 20px; border-left: 4px solid var(--rojo, #C8102E); paddi
 .linea-fuente > b { text-align: right; }
 .cabeza-fuente .pestanas { flex-shrink: 0; }
 .fuentes { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--e-4); }
-.pestanas { display: inline-flex; border: 1px solid var(--borde-fuerte); border-radius: var(--r-chico); overflow: hidden; }
+.pestanas { display: inline-flex; align-self: flex-start; border: 1px solid var(--borde-fuerte); border-radius: var(--r-chico); overflow: hidden; }
 .pestana { font: 600 12px var(--f-texto); padding: 6px 14px; min-height: 44px; background: #fff; color: var(--texto); border: 0; cursor: pointer; }
 .pestana[aria-selected="true"] { background: var(--marino); color: #fff; }
 td.ambar { color: var(--chip-ambar); font-weight: 600; }
@@ -195,3 +196,39 @@ td.ambar { color: var(--chip-ambar); font-weight: 600; }
 /* C-03: ligas que también son objetivos táctiles (≥ 44 px) y región de aviso sin hueco cuando está vacía. */
 .liga-tactil { display: inline-flex; align-items: center; min-height: 44px; }
 .aviso-vivo:empty { margin: 0; min-height: 0; }
+
+/* ---------- Listas según el dispositivo (C04-E3, D-84) ---------- */
+/* Las pantallas de listas usan todo el ancho; en celular no cambia nada. */
+.contenido.ancho-total, .movil.ancho-total { max-width: none; }
+.movil.ancho-total { width: 100%; }
+.lista { width: 100%; min-width: 0; }
+.lista-cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--e-2); }
+.lista-cab > .vista-lista { margin-left: auto; }
+.pestana[aria-pressed="true"] { background: var(--marino); color: #fff; }
+.lista-tarjetas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--e-2); }
+.tarjeta-lista { background: #fff; border: 1px solid var(--borde); border-radius: var(--r-grande); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.tl-nombre { font-weight: 600; font-size: 14px; }
+.tl-nombre a { display: flex; align-items: center; min-height: var(--toque); }
+.tl-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px 12px; margin: 0; }
+.tl-cifras dt { font-size: 11px; font-weight: 600; color: var(--texto-2); }
+.tl-cifras dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tl-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 13px; }
+.tarjeta-lista .chip { white-space: normal; }
+.tarjeta-lista input, .tarjeta-lista select, .tarjeta-lista .btn, .lista .tarea .btn { min-height: var(--toque); }
+.tl-accion { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2); }
+.tl-accion a, .tl-accion .btn { display: inline-flex; align-items: center; min-height: var(--toque); }
+@media (max-width: 700px) {
+  .kanban { grid-template-columns: 1fr; min-width: 0; }
+  .columna.sin-fichas { display: none; }
+}
+
+/* C04-E5: tablas del tablero con muchas columnas y listas a 1024 px sin cortar la última columna. */
+.t.compacta th, .t.compacta td { padding-left: 7px; padding-right: 7px; }
+@media (max-width: 1100px) { .lista .t th, .lista .t td { padding-left: 6px; padding-right: 6px; } }
+@media (max-width: 700px) {
+  .t.compacta { font-size: 12px; }
+  .t.compacta th, .t.compacta td { padding-left: 4px; padding-right: 4px; }
+  input, select, .btn-chico, .btn-salir, .menu a { min-height: var(--toque); }
+  .casilla input { min-height: 22px; }
+  .liga-cuentas { display: inline-flex; align-items: center; min-height: var(--toque); }
+}

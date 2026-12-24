@@ -88,7 +88,7 @@ def test_expediente_por_tomar_y_cuenta_del_edn(esc):
     cn, u, d = esc
     r = registrar(cn, u["edn"], prospecto_id=d["pros"], **PASA)
     etapa, estado, edn_id, pc = cn.execute(
-        "select etapa::text, estado::text, edn_id, primer_contacto_en = current_date from public.expedientes where id = %s",
+        "select etapa::text, estado::text, edn_id, primer_contacto_en = public.hoy_negocio() from public.expedientes where id = %s",
         (r["expediente_id"],)).fetchone()
     assert (etapa, estado, edn_id, pc) == ("por_tomar", "activo", u["edn"], True)
     assert uno(cn, "select edn_id from public.cuentas where id = %s", (r["cuenta_id"],)) == u["edn"]
@@ -227,7 +227,7 @@ def test_siguiente_paso_fuera_de_catalogo(esc):
 
 def test_fecha_futura_rechazada(esc):
     cn, u, d = esc
-    falla(cn, u["edn"], "select public.registrar_interaccion(%s::jsonb || jsonb_build_object('fecha', current_date + 1))",
+    falla(cn, u["edn"], "select public.registrar_interaccion(%s::jsonb || jsonb_build_object('fecha', public.hoy_negocio() + 1))",
           (json.dumps({**BASE, "prospecto_id": d["pros"]}),), exc=RAISE, match="futura")
 
 

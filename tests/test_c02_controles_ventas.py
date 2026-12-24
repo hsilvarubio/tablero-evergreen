@@ -1,7 +1,7 @@
 """Controles de la serie completa de ventas en desarrollo (pedido del Orquestador, 21 dic 2026).
 
 Piezas de Llanta Camión por mes, total y Pilar 1 (TYCMORS en subsegmentos que cuentan para la meta), de ene 2025 a
-dic 2026 (diciembre al 19). Solo lectura: valida lo que cargó scripts/cargar_datos.py; no crea datos. Si la base de
+nov 2026. Diciembre sigue abierto y se compara contra controles_fuentes(), sin fecha fija (C04-E5). Solo lectura: valida lo que cargó scripts/cargar_datos.py; no crea datos. Si la base de
 desarrollo no tiene un mes cargado, la prueba de ese mes se salta (no falla), para no depender de la carga.
 """
 from __future__ import annotations
@@ -16,7 +16,7 @@ CONTROLES = {
     (2025, 9): (6468, 3640), (2025, 10): (7310, 4281), (2025, 11): (5402, 3061), (2025, 12): (6364, 3871),
     (2026, 1): (5401, 3214), (2026, 2): (4624, 2634), (2026, 3): (5470, 3037), (2026, 4): (5484, 2934),
     (2026, 5): (5302, 2772), (2026, 6): (5337, 2904), (2026, 7): (5500, 2928), (2026, 8): (5312, 2834),
-    (2026, 9): (5078, 2771), (2026, 10): (5594, 3144), (2026, 11): (5026, 2976), (2026, 12): (4019, 2485),
+    (2026, 9): (5078, 2771), (2026, 10): (5594, 3144), (2026, 11): (5026, 2976),
 }
 
 SQL = """
@@ -36,8 +36,9 @@ def test_piezas_llanta_camion_por_mes(tx, anio, mes):
     assert (int(total), int(pilar)) == CONTROLES[(anio, mes)]
 
 
-def test_diciembre_2026_al_19(tx):
-    al = tx.execute("select max(fecha) from public.ventas where anio = 2026 and mes = 12 and idcliente not like 'PRUEBA%%'").fetchone()[0]
-    if al is None:
+def test_diciembre_2026_igual_que_los_controles(tx):
+    total, pilar, n = tx.execute(SQL, (2026, 12)).fetchone()
+    if n == 0:
         pytest.skip("dic 2026 no está cargado")
-    assert str(al) == "2026-12-19"
+    m = [x for x in tx.execute("select public.controles_fuentes()").fetchone()[0] if (x["anio"], x["mes"]) == (2026, 12)]
+    assert [(round(x["total"]), round(x["pilar"])) for x in m] == [(int(total), int(pilar))]

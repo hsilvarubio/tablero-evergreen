@@ -21,7 +21,7 @@ MEDIANAS = "CUENTAS MEDIANAS O REGIONALES"
 @pytest.fixture
 def escena(tx):
     """Tres clientes que compran en jun 2031: uno asignado al EDN con interacción (cuenta), uno sin Abreviacion
-    (cuenta para la empresa, no para EDN) y una cuenta mediana con parque 20 (no cuenta)."""
+    (cumple D-63/D-64 pero sin EDN: desde dic 2026 va en la lista "Sin EDN", D-82) y una cuenta mediana con parque 20 (no cuenta)."""
     cn = tx
     crear_zonas(cn)
     u = usuarios_por_rol(cn)
@@ -53,9 +53,10 @@ def _filas(d):
 # ---------------------------------------------------------------- E3 · cuentas_nuevas_detalle
 def test_direccion_ve_cuentan_con_credito_y_motivo(escena):
     cn, u, _ = escena
-    f = _filas(_detalle(cn, u["direccion"], lista="cuentan"))
-    assert set(f) == {"PRUEBA_SQL_C3A", "PRUEBA_SQL_C3B"}
-    a, b = f["PRUEBA_SQL_C3A"], f["PRUEBA_SQL_C3B"]
+    f, sin = _filas(_detalle(cn, u["direccion"], lista="cuentan")), _filas(_detalle(cn, u["direccion"], lista="sin_edn"))
+    assert set(f) == {"PRUEBA_SQL_C3A"} and set(sin) == {"PRUEBA_SQL_C3B"}     # D-82
+    a, b = f["PRUEBA_SQL_C3A"], sin["PRUEBA_SQL_C3B"]
+    assert (a["cuenta_empresa"], a["sin_edn"], b["cuenta_empresa"], b["sin_edn"]) == (True, False, False, True)
     assert a["cuenta_edn"] is True and a["interaccion"]["fecha"] == f"{A}-0{M}-10" and a["interaccion"]["quien"] == "PRUEBA_edn"
     assert a["tipo"] == "nueva" and a["edn_asignado"] == "PRUEBA_edn" and a["piezas"] == 6
     assert b["cuenta_edn"] is False and b["motivo_edn"] == "Sin EDN asignado"

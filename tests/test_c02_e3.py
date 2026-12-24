@@ -3,7 +3,7 @@ contexto de la interacción (T-18), semana de campo (D-51, D-61, T-18), caída (
 Crédito Express (D-57, T-16), inicio del EDN (D-48) y seguridad de la migración 0014.
 
 Todo dato es sintético (PRUEBA_SQL_*) y vive dentro de `tx`, que siempre se revierte. Las fechas se piden a
-la base (current_date) para no depender del reloj de Python.
+la base (public.hoy_negocio()) para no depender del reloj de Python.
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ BASE = {
 
 # ---------------------------------------------------------------- utilerías locales
 def _hoy(cn) -> dt.date:
-    return uno(cn, "select current_date")
+    return uno(cn, "select public.hoy_negocio()")
 
 
 def _dia(cn, n: int) -> str:
@@ -427,7 +427,7 @@ def test_rls_tripartitas_nadie_escribe_directo(trip, rol):
     falla(cn, u[rol], "update public.tripartitas set estado = 'realizada' where id = %s", (tid,), exc=INSUF)
     falla(cn, u[rol], "delete from public.tripartitas where id = %s", (tid,), exc=INSUF)
     falla(cn, u[rol], "insert into public.tripartitas (cuenta_id, fecha, ejecutiva) "
-                      "select cuenta_id, current_date, ejecutiva from public.tripartitas where id = %s", (tid,), exc=INSUF)
+                      "select cuenta_id, public.hoy_negocio(), ejecutiva from public.tripartitas where id = %s", (tid,), exc=INSUF)
 
 
 def test_rls_tripartitas_anon(trip):
@@ -479,15 +479,15 @@ def test_contexto_roles_sin_permiso(esc, rol):
 ])
 def test_semana_validaciones(esc, plaza, desde, hasta, msg):
     cn, u, _ = esc
-    falla(cn, u["edn"], "select public.iniciar_semana_campo(%s, current_date + %s::int, current_date + %s::int)",
+    falla(cn, u["edn"], "select public.iniciar_semana_campo(%s, public.hoy_negocio() + %s::int, public.hoy_negocio() + %s::int)",
           (plaza, desde, hasta), match=msg)
     assert uno(cn, "select count(*) from public.semanas_campo where usuario_id = %s", (u["edn"],)) == 0
 
 
 def test_semana_siete_dias_y_una_activa(esc):
     cn, u, _ = esc
-    s1 = como_uno(cn, u["edn"], "select public.iniciar_semana_campo(%s, current_date, current_date + 6)", (PLAZA1,))
-    s2 = como_uno(cn, u["edn"], "select public.iniciar_semana_campo(%s, current_date, current_date + 2)", (PLAZA2,))
+    s1 = como_uno(cn, u["edn"], "select public.iniciar_semana_campo(%s, public.hoy_negocio(), public.hoy_negocio() + 6)", (PLAZA1,))
+    s2 = como_uno(cn, u["edn"], "select public.iniciar_semana_campo(%s, public.hoy_negocio(), public.hoy_negocio() + 2)", (PLAZA2,))
     assert s1 and s2 and s1 != s2
     activas = todos(cn, "select plaza from public.semanas_campo where usuario_id = %s and terminada_en is null", (u["edn"],))
     assert activas == [(PLAZA2,)]
@@ -496,12 +496,13 @@ def test_semana_siete_dias_y_una_activa(esc):
 @pytest.mark.parametrize("rol", [r for r in ROLES if r != "edn"])
 def test_semana_solo_edn(esc, rol):
     cn, u, _ = esc
-    falla(cn, u[rol], "select public.iniciar_semana_campo(%s, current_date, current_date + 2)", (PLAZA1,),
+    falla(cn, u[rol], "select public.iniciar_semana_campo(%s, public.hoy_negocio(), public.hoy_negocio() + 2)", (PLAZA1,),
           match="Solo el EDN")
 
 
 def test_semana_anon(esc):
     cn, _, _ = esc
+    # current_date a propósito: anon tampoco ejecuta hoy_negocio() y el rechazo debe venir de iniciar_semana_campo.
     falla(cn, None, "select public.iniciar_semana_campo(%s, current_date, current_date + 2)", (PLAZA1,),
           exc=INSUF, rol_pg="anon")
     falla(cn, None, "select public.terminar_semana_campo()", exc=INSUF, rol_pg="anon")
@@ -509,7 +510,7 @@ def test_semana_anon(esc):
 
 def test_rls_semanas_campo(esc):
     cn, u, _ = esc
-    sid = como_uno(cn, u["edn"], "select public.iniciar_semana_campo(%s, current_date, current_date + 2)", (PLAZA1,))
+    sid = como_uno(cn, u["edn"], "select public.iniciar_semana_campo(%s, public.hoy_negocio(), public.hoy_negocio() + 2)", (PLAZA1,))
     q = "select count(*) from public.semanas_campo where id = %s"
     assert como_uno(cn, u["edn"], q, (sid,)) == 1
     assert como_uno(cn, u["edn2"], q, (sid,)) == 0
@@ -517,9 +518,9 @@ def test_rls_semanas_campo(esc):
         assert como_uno(cn, u[r], q, (sid,)) == 1, r
     for r in ("direccion", "coord_ca", "negociacion"):
         assert como_uno(cn, u[r], q, (sid,)) == 0, r
-    falla(cn, u["edn"], "update public.semanas_campo set hasta = current_date + 30 where id = %s", (sid,), exc=INSUF)
+    falla(cn, u["edn"], "update public.semanas_campo set hasta = public.hoy_negocio() + 30 where id = %s", (sid,), exc=INSUF)
     falla(cn, u["edn"], "insert into public.semanas_campo (usuario_id, plaza, desde, hasta) "
-                        "values (%s, %s, current_date, current_date)", (u["edn"], PLAZA2), exc=INSUF)
+                        "values (%s, %s, public.hoy_negocio(), public.hoy_negocio())", (u["edn"], PLAZA2), exc=INSUF)
     falla(cn, None, "select count(*) from public.semanas_campo", exc=INSUF, rol_pg="anon")
 
 
@@ -533,7 +534,7 @@ def agenda_campo(esc):
         crear_interaccion(cn, k, u["edn"], dias=-3, resultado="sin_interes_por_ahora",
                           contacto_nombre="PRUEBA_SQL X", siguiente_paso="Enviar propuesta", siguiente_dias=-1)
     cn.execute("insert into public.credito_express (idcliente, cliente, fecha_lista, limite, saldo, vencido) "
-               "values ('PRUEBA_SQL_CTA1', 'PRUEBA_SQL_C1 EMPRESA', current_date - 5, 50000, 20000, 3000)")
+               "values ('PRUEBA_SQL_CTA1', 'PRUEBA_SQL_C1 EMPRESA', public.hoy_negocio() - 5, 50000, 20000, 3000)")
     return cn, u, d, str(k1), str(k2)
 
 
@@ -546,7 +547,7 @@ def test_semana_campo_solo_renglones_de_la_plaza_y_regresan(agenda_campo):
     fuera_antes = [f for f in antes["filas"] if f.get("plaza") != PLAZA1]
     assert any(f.get("cuenta_id") == k2 for f in fuera_antes)
 
-    como_uno(cn, u["edn"], "select public.iniciar_semana_campo(%s, current_date, current_date + 4)", (PLAZA1,))
+    como_uno(cn, u["edn"], "select public.iniciar_semana_campo(%s, public.hoy_negocio(), public.hoy_negocio() + 4)", (PLAZA1,))
     dur = _agenda(cn, u["edn"])
     assert dur["filas"], "la agenda de campo no debe quedar vacía en este escenario"
     otras = [f for f in dur["filas"] if f.get("plaza") != PLAZA1]
@@ -569,8 +570,8 @@ def test_semana_campo_solo_renglones_de_la_plaza_y_regresan(agenda_campo):
 
 def test_semana_campo_vencida_no_aplica(agenda_campo):
     cn, u, _, k1, k2 = agenda_campo
-    como_uno(cn, u["edn"], "select public.iniciar_semana_campo(%s, current_date, current_date + 2)", (PLAZA1,))
-    cn.execute("update public.semanas_campo set desde = current_date - 6, hasta = current_date - 1 where usuario_id = %s",
+    como_uno(cn, u["edn"], "select public.iniciar_semana_campo(%s, public.hoy_negocio(), public.hoy_negocio() + 2)", (PLAZA1,))
+    cn.execute("update public.semanas_campo set desde = public.hoy_negocio() - 6, hasta = public.hoy_negocio() - 1 where usuario_id = %s",
                (u["edn"],))
     ag = _agenda(cn, u["edn"])
     assert ag["semana_campo"] is None
@@ -598,7 +599,7 @@ def test_semana_campo_otra_zona_sin_cifras_t18(agenda_campo):
     crear_prospecto(cn, "PRUEBA_SQL_TOP2", CIUDAD2, subsegmento=GRANDES, en_top=True, lugar_top=1)
     recalcular(cn)
 
-    como_uno(cn, u["edn"], "select public.iniciar_semana_campo(%s, current_date, current_date + 4)", (PLAZA2,))
+    como_uno(cn, u["edn"], "select public.iniciar_semana_campo(%s, public.hoy_negocio(), public.hoy_negocio() + 4)", (PLAZA2,))
     ag = _agenda(cn, u["edn"])
     sc = ag["semana_campo"]
     assert sc["plaza"] == PLAZA2 and sc["otra_zona"] is True
@@ -633,7 +634,7 @@ def test_semana_campo_otra_zona_no_filtra_venta_ni_participacion_derivadas(agend
                "('PRUEBA_SQL_CTA2', 'PRUEBA cliente', %s, 'LlantaCamion', %s, %s, 1, %s, 15, 10)",
                (GRANDES, SUC2, corte, GRANDES, SUC2, corte - 1, venta_ly))
     recalcular(cn)
-    como_uno(cn, u["edn"], "select public.iniciar_semana_campo(%s, current_date, current_date + 4)", (PLAZA2,))
+    como_uno(cn, u["edn"], "select public.iniciar_semana_campo(%s, public.hoy_negocio(), public.hoy_negocio() + 4)", (PLAZA2,))
     ag = _agenda(cn, u["edn"])
     ajenas = [f for f in ag["filas"] if f.get("propia") is False and f.get("id_crm") == "PRUEBA_SQL_C2"
               and f["tipo"] == tipo]
@@ -646,7 +647,7 @@ def test_contexto_en_semana_de_otra_zona(agenda_campo):
     cn, u, _, _, _ = agenda_campo
     cn.execute("insert into public.contactos_crm (sisflota_folio, cont_folio, cuenta, contacto, puesto, nombre_generico) "
                "values ('PRUEBA_SQL_SF', '9', 'PRUEBA_SQL_CTA2', 'PRUEBA_SQL Contacto Z2', 'Gerente', false)")
-    como_uno(cn, u["edn"], "select public.iniciar_semana_campo(%s, current_date, current_date + 4)", (PLAZA2,))
+    como_uno(cn, u["edn"], "select public.iniciar_semana_campo(%s, public.hoy_negocio(), public.hoy_negocio() + 4)", (PLAZA2,))
     ctx = rpc_json(cn, u["edn"], "select public.contexto_interaccion('PRUEBA_SQL_C2', null)")
     assert ctx["otra_zona"] is True and ctx["contactos"] == []
     # D-33: aun así puede registrar la interacción y la cuenta sigue con el EDN de Z2.
@@ -747,7 +748,7 @@ def ficha(esc):
     cn, u, d = esc
     cn.execute("update public.clientes set potencial_llantas_mes = 33.3, participacion = 0.25 where id_crm = 'PRUEBA_SQL_C1'")
     cn.execute("insert into public.credito_express (idcliente, cliente, tipo, plazo, fecha_lista, limite, saldo, vencido) "
-               "values ('PRUEBA_SQL_CTA1', 'PRUEBA_SQL_C1 EMPRESA', 'PRUEBA', '30', current_date - 5, 50000, 20000, 3000)")
+               "values ('PRUEBA_SQL_CTA1', 'PRUEBA_SQL_C1 EMPRESA', 'PRUEBA', '30', public.hoy_negocio() - 5, 50000, 20000, 3000)")
     return cn, u, d
 
 

@@ -72,3 +72,31 @@ def test_periodo_datos_igual_que_el_calculo_directo(real):
     assert [(m["anio"], m["mes"]) for m in r["meses"]] == [tuple(x) for x in meses]
     assert r["datos_al"] == str(uno(cn, "select max(fecha) from public.ventas"))
     assert (r["anio"], r["mes"]) == meses[0]
+
+
+# ---------------------------------------------------------------- C04-E1: créditos mes por mes desde fecha_corte_base
+def test_rango_de_13_meses(real):
+    """Simula dic 2027: la medición lleva 13 meses (aquí dic 2025 a dic 2026, con el volumen real)."""
+    cn, _ = real
+    sql = "select count(*) from public._cuentas_nuevas_rango('2025-12-01', '2026-12-01')"
+    uno(cn, sql)
+    t0 = time.perf_counter()
+    uno(cn, sql)
+    t = time.perf_counter() - t0
+    print(f"_cuentas_nuevas_rango 13 meses: {t:.2f} s")
+    assert t < OBJETIVO
+
+
+@pytest.mark.parametrize("rol,sql", [("direccion", "select public.tablero_resumen('{}'::jsonb)"),
+                                     ("edn", "select public.tablero_edn()"),
+                                     ("direccion", "select public.embudo(null, null)"),
+                                     ("admin", "select public.controles_fuentes()")],
+                         ids=["tablero_resumen", "tablero_edn", "embudo", "controles_fuentes"])
+def test_paginas_con_13_meses_de_medicion(real, rol, sql):
+    """Las mismas llamadas con fecha_corte_base y f2_solo_edn_desde en dic 2025 (solo dentro de la transacción)."""
+    cn, u = real
+    cn.execute("update public.configuracion set valor = '2025-12-01' where clave = 'fecha_corte_base'")
+    cn.execute("update public.configuracion set valor = '2025-12' where clave = 'f2_solo_edn_desde'")
+    t = _medir(cn, u[rol], sql)
+    print(f"13 meses · {rol} {sql[:60]}: {t:.2f} s")
+    assert t < OBJETIVO, f"{t:.2f} s (objetivo {OBJETIVO} s, límite de la API {LIMITE_API} s)"

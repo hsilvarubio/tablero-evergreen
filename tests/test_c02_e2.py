@@ -65,17 +65,26 @@ def usuarios(tx):
 
 
 # ================================================================ 1. controles con datos reales (D-39, D-40, D-41, D-44)
-def test_control_real_diciembre_al_19(usuarios):
+def test_control_real_diciembre(usuarios):
+    """Contra lo que haya cargado, sin fecha fija (C04-E5)."""
     cn, u = usuarios
     _hay_diciembre_real(cn)
     r = _tablero(cn, u["direccion"])
-    assert r["datos_al"] == "2026-12-19"
-    assert (r["anio"], r["mes"]) == (2026, 12)
-    assert r["dia_habil"] == 17 and r["dias_habiles"] == 25  # 1-19 dic menos los domingos 6 y 13
+    al, total, _ = todos(cn, "select max(v.fecha)::text, sum(v.unidades)::float8, coalesce(sum(v.unidades) filter (where v.segmento = 'TYCMORS' "
+                      "and s.cuenta_meta), 0)::float8 from public.ventas v left join public.subsegmentos s on s.subsegmento = v.subsegmento "
+                      "where v.anio = 2026 and v.mes = 12 and v.linea_negocio = 'LlantaCamion'")[0]
+    if uno(cn, "select max(fecha)::text from public.ventas") != uno(
+            cn, "select max(fecha)::text from public.ventas where anio = 2026 and mes = 12"):
+        pytest.skip("Diciembre 2026 ya no es el último mes cargado")
+    dia = dt.date.fromisoformat(r["datos_al"])
+    assert r["datos_al"] >= al and (r["anio"], r["mes"]) == (2026, 12)
+    inhabiles = {f for (f,) in todos(cn, "select fecha from public.dias_inhabiles")}
+    habiles = [d for d in (dt.date(2026, 12, n) for n in range(1, 32)) if d.isoweekday() != 7 and d not in inhabiles]
+    assert r["dias_habiles"] == len(habiles) and r["dia_habil"] == sum(d <= dia for d in habiles)
     t = r["total"]
     assert t["meta_mes"] == 7000 and t["meta_aplica"] is True
-    assert float(t["kpi"]["llantas"]) == 4019
-    assert float(t["kpi"]["cierre"]) == 5910 == round(4019 / 17 * 25)
+    assert float(t["kpi"]["llantas"]) == total
+    assert abs(float(t["kpi"]["cierre"]) - total / r["dia_habil"] * r["dias_habiles"]) <= 0.5  # entero más cercano
 
 
 def test_suma_fuentes_mas_otros_igual_total(usuarios):
@@ -140,15 +149,31 @@ def embudo_base(tx):
     return cn, u
 
 
-def _cuenta_completa(cn, u, sufijo: str, en_base: bool):
-    """Cliente + cuenta operativa en Z1 con interacción y expediente incorporado con primera compra este año."""
+def _con_credito(cn, u, id_crm: str) -> None:
+    """Liga la ficha al EDN por Abreviacion (D-66). Con su interacción, la cuenta es de F2 (D-82)."""
+    cn.execute("insert into public.edn_abreviacion (abreviacion, perfil_id) values ('PRUEBA_SQL_E2', %s) "
+               "on conflict (abreviacion) do nothing", (u["edn"],))
+    cn.execute("update public.clientes set abreviacion = 'PRUEBA_SQL_E2' where id_crm = %s", (id_crm,))
+
+
+def _interaccion_en(cn, k, usuario, fecha: str) -> None:
+    cn.execute("insert into public.interacciones (cuenta_id, usuario_id, fecha, tipo, resultado, marca_primer_contacto) "
+               "values (%s, %s, %s::date, 'presencial', 'sin_contacto', true)", (k, usuario, fecha))
+
+
+def _cuenta_completa(cn, u, sufijo: str, en_base: bool, credito: bool = True):
+    """Cliente + cuenta operativa en Z1 con interacción, compra de Llanta Camión y expediente incorporado (5 dic 2026).
+    Desde dic 2026 las ganadas de F2 exigen la compra en ventas y el crédito a un EDN (D-82)."""
     id_crm, cuenta = f"PRUEBA_SQL_CRM_{sufijo}", f"PRUEBA_SQL_CTA_{sufijo}"
     crear_cliente(cn, id_crm, cuenta, SUC1)
     if en_base:
         cn.execute("insert into public.cuentas_base (idcliente, segmento, origen) values (%s, 'TYCMORS', 'ventas')",
                    (cuenta,))
     k = crear_cuenta(cn, f"PRUEBA_SQL_K_{sufijo}", Z1, edn_id=u["edn"], id_crm=id_crm)
-    crear_interaccion(cn, k, u["edn"], dias=-3)
+    if credito:
+        _con_credito(cn, u, id_crm)
+    _interaccion_en(cn, k, u["edn"], "2026-12-04")
+    _venta(cn, cuenta, "2026-12-05", 5, zona=Z1)
     crear_expediente(cn, k, u["edn"], "incorporado", campos_sql={"primera_compra": "date '2026-12-05'"})
     return k
 
@@ -167,6 +192,10 @@ def test_d49_cuenta_base_no_entra_al_embudo(embudo_base):
     _cuenta_completa(cn, u, "NUEVA", en_base=False)
     con_nueva = _conteos(rpc_json(cn, u["direccion"], "select public.embudo(%s, null)", (Z1,)))
     assert con_nueva == {c: v + 1 for c, v in antes.items()}
+    # D-82: sin crédito a un EDN suma en todo el embudo menos en ganadas.
+    _cuenta_completa(cn, u, "SINCRED", en_base=False, credito=False)
+    sin_credito = _conteos(rpc_json(cn, u["direccion"], "select public.embudo(%s, null)", (Z1,)))
+    assert sin_credito == {c: v + (0 if c == "ganadas" else 1) for c, v in con_nueva.items()}
 
 
 def test_d49_cuenta_base_no_entra_a_ganadas_acum(embudo_base):
@@ -247,6 +276,9 @@ def test_clientes_ant_cero_si_la_fuente_no_tuvo_clientes(usuarios):
     cn, u = usuarios
     if not uno(cn, "select exists (select 1 from public.ventas where anio = 2026 and mes = 11)"):
         pytest.skip("Sin ventas de noviembre 2026 en dev")
+    crear_cliente(cn, "PRUEBA_SQL_CRM_ANT", "PRUEBA_SQL_CLI_ANT", SUC1)       # con crédito, para que sea F2 (D-82)
+    _con_credito(cn, u, "PRUEBA_SQL_CRM_ANT")
+    _interaccion_en(cn, crear_cuenta(cn, "PRUEBA_SQL_K_ANT", Z1, id_crm="PRUEBA_SQL_CRM_ANT"), u["edn"], "2026-12-02")
     _venta(cn, "PRUEBA_SQL_CLI_ANT", "2026-12-03", 5, zona=Z1)
     res = _tablero(cn, u["direccion"], {"zona": Z1, "anio": 2026, "mes": 12})
     f = _fuentes(res)

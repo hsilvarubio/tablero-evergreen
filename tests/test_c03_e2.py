@@ -135,6 +135,7 @@ def esc(tx):
 
 
 EN_F2_CUENTA = {"NUEVA", "REC13", "PREVNEG", "CMR21", "CMRDOS", "CMRMIX", "SINEDN", "INACT", "POST", "SIG", "OTROEDN", "ZONA"}
+EN_F2_CREDITO = {"NUEVA", "REC13", "ZONA"}                  # D-82: las únicas de F2 con crédito a un EDN
 EN_F2_NO = {"REC12", "CMR20", "CMRNULL", "CMR0", "PREVMES"}
 PIEZAS_A = {"NUEVA": 10, "REC13": 8, "ORI": 7, "ZONA": 11}   # piezas de junio de las cuentas acreditadas a A
 
@@ -317,7 +318,7 @@ def test_edn_inactivo_no_acredita(esc):
     cn, u = esc
     r = _mes(cn)[P + "INACT"]
     assert r["cuenta"] is True and r["edn_id"] is None
-    assert r["motivo_edn"] == "Sin EDN asignado (Abreviacion PRUEBA_I sin EDN)"
+    assert r["motivo_edn"] == "EDN inactivo (Abreviacion PRUEBA_I)"
     cn.execute("update public.perfiles set activo = true where id = %s", (u["i"],))
     assert _mes(cn)[P + "INACT"]["edn_id"] == u["i"]
 
@@ -351,8 +352,21 @@ def test_piezas_edn_con_excepcion(esc):
     assert uno(cn, "select public._piezas_edn(%s, %s, %s)", (u["a"], A, M)) == sum(PIEZAS_A.values()) + 13 + 3
 
 
+def _antes_de_d82(cn) -> None:
+    """Mueve el corte de D-82 después de los meses sintéticos: vuelve la regla de C-03."""
+    cn.execute("update public.configuracion set valor = '2099-01' where clave = 'f2_solo_edn_desde'")
+
+
+def test_f2_nuevas_solo_con_credito(esc):
+    """D-82 (C-04): desde dic 2026 solo las F2 acreditadas a un EDN."""
+    cn, _ = esc
+    filas = todos(cn, "select idcliente, anio, mes from public._f2_nuevas() where idcliente like %s", (P + "%",))
+    assert set(filas) == {(P + x, A, M) for x in EN_F2_CREDITO} | {(P + "PREVMES", A, 3)}
+
+
 def test_f2_nuevas_compatibilidad(esc):
     cn, _ = esc
+    _antes_de_d82(cn)
     filas = todos(cn, "select idcliente, anio, mes from public._f2_nuevas() where idcliente like %s", (P + "%",))
     # REC12 compró en 2030-06 (su "compra previa"), que en ese mes fue cuenta nueva; la de REC13 en 2030-05 era de
     # otro segmento y la de PREVNEG en 2030-01 fue neta 0: esas no son candidatas.
@@ -366,10 +380,16 @@ def test_tablero_resumen_cuentas_f2_f3(esc):
     r = rpc_json(cn, u["direccion"], "select public.tablero_resumen(%s::jsonb)", (json.dumps({"anio": A, "mes": M}),))
     f = {x["fuente"]: x for x in r["pilar"]["fuentes"]}
     assert (f["F2"]["cuentas_nuevas"], f["F2"]["cuentas_recuperables"], f["F2"]["cuentas_no_cuentan"]) == \
-        (len(EN_F2_CUENTA), 1, len(EN_F2_NO))
+        (len(EN_F2_CREDITO), 1, len(EN_F2_NO))
+    # D-82: las demás que cumplen D-63/D-64 siguen a la vista, en Otros como "sin EDN".
+    assert r["pilar"]["otros"]["sin_edn"]["cuentas"] == len(EN_F2_CUENTA - EN_F2_CREDITO)
     assert (f["F3"]["cuentas_nuevas"], f["F3"]["cuentas_recuperables"], f["F3"]["cuentas_no_cuentan"]) == (1, 0, 0)
     assert f["F1"]["cuentas_nuevas"] is None and f["F1"]["piezas"] == 7     # BASE
     assert f["F3"]["piezas"] == 6
+    _antes_de_d82(cn)                                                       # la regla de C-03 sigue dando lo mismo
+    r = rpc_json(cn, u["direccion"], "select public.tablero_resumen(%s::jsonb)", (json.dumps({"anio": A, "mes": M}),))
+    f2 = next(x for x in r["pilar"]["fuentes"] if x["fuente"] == "F2")
+    assert (f2["cuentas_nuevas"], f2["cuentas_recuperables"], f2["cuentas_no_cuentan"]) == (len(EN_F2_CUENTA), 1, len(EN_F2_NO))
 
 
 # ================================================================ tablero_edn y desempeno_edn (D-66)
@@ -532,10 +552,16 @@ def test_real_diciembre_piezas_por_fuente(real):
     u = crear_usuario(cn, "direccion", nombre="PRUEBA_SQL_direccion")
     r = rpc_json(cn, u, "select public.tablero_resumen(%s::jsonb)", (json.dumps({"anio": 2026, "mes": 12}),))
     f = {x["fuente"]: x for x in r["pilar"]["fuentes"]}
-    assert (f["F1"]["piezas"], f["F2"]["piezas"], f["F3"]["piezas"]) == (3385, 558, 122)
+    # D-82: sin créditos en dev, las 558 piezas que eran F2 están en Otros (558 + 200 = 758). El total no cambia.
+    if uno(cn, "select count(*) from public._creditos_edn()"):
+        pytest.skip("Dev ya tiene cuentas con crédito a un EDN")
+    assert (f["F1"]["piezas"], f["F2"]["piezas"], f["F3"]["piezas"]) == (3385, 0, 122)
+    assert uno(cn, "select sum(unidades) from public.v_ventas_fuente_d45 where anio = 2026 and mes = 12 and fuente = 'F2'") == 558
     otros = uno(cn, "select coalesce(sum(unidades), 0) from public.v_ventas_fuente where anio = 2026 and mes = 12 and fuente = 'OTROS'")
-    assert 3385 + 558 + 122 + otros == r["total"]["kpi"]["llantas"] == 4265
-    assert (f["F2"]["cuentas_nuevas"], f["F2"]["cuentas_recuperables"], f["F2"]["cuentas_no_cuentan"]) == (11, 3, 6)
+    assert otros == 758 == r["pilar"]["otros"]["piezas"]
+    assert 3385 + 0 + 122 + otros == r["total"]["kpi"]["llantas"] == 4265
+    assert (f["F2"]["cuentas_nuevas"], f["F2"]["cuentas_recuperables"], f["F2"]["cuentas_no_cuentan"]) == (0, 0, 6)
+    assert r["pilar"]["otros"]["sin_edn"] == {"cuentas": 11, "piezas": 543}
     assert (f["F3"]["cuentas_nuevas"], f["F3"]["cuentas_no_cuentan"]) == (0, 0)
 
 
