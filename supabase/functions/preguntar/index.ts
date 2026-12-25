@@ -151,8 +151,17 @@ async function preguntarClaude(ia, bd, c, pregunta, reg, inicio) {
       mensajes.push({ role: 'assistant', content: r.content });
       const usos = r.content.filter((b) => b.type === 'tool_use');
       const final = usos.find((b) => b.name === 'responder');
-      const falla = final ? problema(final.input) : null;
-      if (final && !falla) return final.input;
+      const vacia = final?.input.tabla?.renglones?.length === 0;
+      const entrega = vacia ? { ...final.input, tabla: null } : final?.input;
+      let falla = final ? problema(entrega) : null;
+      if (final && !falla) {
+        if (!vacia) return entrega;
+        // Tabla sin renglones: se le pide una vez. La respuesta sin tabla queda de respaldo por si insiste, falla o se acaba el tiempo.
+        const yaPedida = reg.respaldo;
+        reg.respaldo = entrega;
+        if (yaPedida || Date.now() - inicio > ULTIMA_CONSULTA_MS) throw new Aviso(502, FALLA, 'tabla sin renglones');
+        falla = 'La tabla llegó sin renglones. Vuelve a llamar a responder con todos sus renglones, o con tabla en null.';
+      }
       if (falla && ++avisos > 2) throw new Aviso(502, 'El asistente no logró armar la respuesta. Vuelve a intentarlo.', `respuesta inválida: ${falla}`);
       const content = await Promise.all(usos.map(async (b) => {
         const res = b.name === 'consultar' ? await consultar(b.input.sql)
@@ -193,7 +202,7 @@ export async function atender(req) {
 
   const inicio = Date.now();
   let bd, ctx = null;
-  const reg = { consultas: [], entrada: 0, salida: 0, cacheEscritura: 0, cacheLectura: 0 };
+  const reg = { consultas: [], entrada: 0, salida: 0, cacheEscritura: 0, cacheLectura: 0, respaldo: null };
   const cerrar = (extra) => {
     let p = {};
     try { p = JSON.parse(ctx.precios); } catch { /* sin precios: el costo queda en 0 */ }
@@ -223,7 +232,11 @@ export async function atender(req) {
     // 3. Claude con herramientas.
     if (!env('ANTHROPIC_API_KEY')) throw new Aviso(503, 'Falta configurar la llave del chat. Avisa al administrador.');
     const ia = new Anthropic({ apiKey: env('ANTHROPIC_API_KEY') });
-    const r = await preguntarClaude(ia, bd, ctx, pregunta, reg, inicio);
+    const r = await preguntarClaude(ia, bd, ctx, pregunta, reg, inicio).catch((e) => {
+      if (!reg.respaldo) throw e;
+      console.warn('preguntar', 'se entregó sin tabla', aAviso(e).detalle);  // sin pregunta ni cifras
+      return reg.respaldo;
+    });
     const respuesta = { ...r, sugerencias: r.sugerencias.slice(0, 3), datos_al: ctx.datos_al };  // la fecha la pone el servidor
 
     // 4. Guardar.

@@ -3,7 +3,7 @@
     python tests/chat/esperados.py          # cifras esperadas de hoy (privado/)
     python tests/chat/evaluar.py            # todo el set; --solo V1,V2 para algunas
 
-Usa el usuario PRUEBA_direccion, que entra a la lista blanca solo mientras corre. Cada corrida cuesta dinero de la API.
+Usa el usuario PRUEBA_direccion: si no estaba en la lista blanca, sale al terminar; si estaba, se queda con su límite. Cada corrida cuesta dinero de la API.
 Reporte sin cifras ni nombres: docs/reportes/C-05-chat-evaluacion.md. Detalle: privado/chat-detalle.json.
 """
 import argparse
@@ -67,6 +67,8 @@ def formato_ok(r, datos_al):
         f.append("sugerencias")
     if not r.get("cifras") and not r.get("sin_datos"):
         f.append("cifras")
+    if r.get("tabla") and not r["tabla"].get("renglones"):
+        f.append("tabla vacía")
     return f
 
 
@@ -164,6 +166,7 @@ def main():
             sys.exit("Las ventas de dev cambiaron desde que se calcularon las cifras: corre otra vez tests/chat/esperados.py")
         uid = cn.execute("select id from public.perfiles where correo = %s", (correo,)).fetchone()[0]
         desde = cn.execute("select now()").fetchone()[0]
+        previo = cn.execute("select activo, limite_diario from public.chat_usuarios where perfil_id = %s", (uid,)).fetchone()
         cn.execute("insert into public.chat_usuarios (perfil_id, limite_diario) values (%s, 1000) on conflict (perfil_id) do update set activo = true, limite_diario = 1000", (uid,))
         try:
             with concurrent.futures.ThreadPoolExecutor(4) as ex:
@@ -171,15 +174,19 @@ def main():
             c = cn.execute("select avg(costo_usd), avg(tokens_entrada + coalesce(tokens_cache_escritura, 0)), avg(tokens_cache_lectura), avg(tokens_salida), max(modelo),"
                            " jsonb_agg(jsonb_build_object('pregunta', pregunta, 'consultas', consultas, 'error', error, 'ms', duracion_ms) order by id)"
                            " from public.chat_bitacora where perfil_id = %s and creado >= %s", (uid, desde)).fetchone()
-        finally:  # el usuario de prueba sale de la lista y no deja conversaciones
+        finally:  # el usuario de prueba queda como estaba y no deja conversaciones
             cn.execute("delete from public.chat_bitacora where perfil_id = %s", (uid,))
             cn.execute("delete from public.chat_conversaciones where perfil_id = %s", (uid,))
-            cn.execute("delete from public.chat_usuarios where perfil_id = %s", (uid,))
+            if previo:  # 1000 es el de una corrida que se cortó, no uno que alguien haya puesto
+                previo = (previo[0], None if previo[1] == 1000 else previo[1])
+                cn.execute("update public.chat_usuarios set activo = %s, limite_diario = %s where perfil_id = %s", (*previo, uid))
+            else:
+                cn.execute("delete from public.chat_usuarios where perfil_id = %s", (uid,))
 
     orden = {p["id"]: i for i, p in enumerate(preguntas)}
     filas.sort(key=lambda f: orden[f["id"]])
-    DETALLE.write_text(json.dumps({"filas": filas, "bitacora": c[5]}, ensure_ascii=False, indent=1), encoding="utf-8")
     costos = dict(zip(("usd", "entrada", "cache", "salida"), (float(x or 0) for x in c[:4])))
+    DETALLE.write_text(json.dumps({"filas": filas, "costos": costos, "bitacora": c[5]}, ensure_ascii=False, indent=1), encoding="utf-8")
     texto = reporte(filas, costos, c[4])
     doc = REPORTE.read_text(encoding="utf-8") if REPORTE.exists() else f"# C-05 · Evaluación del chat\n\n{INICIO}\n{FIN}\n"
     antes, despues = doc.split(INICIO)[0], doc.split(FIN)[1]

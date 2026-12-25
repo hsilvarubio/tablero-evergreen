@@ -39,6 +39,9 @@ t as (select (select sum(i) from a) ia, (select sum(i) from b) ib, (select sum(u
 select ia - ib as cambio, (ua - ub) * ib / ub as volumen, precio, ia - ib - (ua - ub) * ib / ub - precio as mezcla from t"""
 CONC = """select 100 * (select sum(x) from (select sum(venta) x from v where {w} group by {g} order by 1 desc nulls last limit {n}) t) / (select sum(venta) from v where {w0}) as pct_{e}"""
 
+# V3 y V4 siguen a V2 en la misma conversación: conservan TYCMORS (y V4, Chihuahua), como piden las instrucciones del chat.
+CHIH = ["and segmento = 'TYCMORS' and sucursal in (select sucursal from public.regiones where %s)" % c for c in ("zona = 'ZONA CHIHUAHUA'", "plaza = 'PLAZA CHIHUAHUA'")]
+
 # id: lista de lecturas; cada una es una lista de consultas de un renglón cuyas columnas son las cifras esperadas.
 CONSULTAS = {
     "D1": [[f"select sum(venta) filter (where {MES}) as mes, sum(venta) filter (where {MES_A}) as mes_ant, sum(venta) filter (where {ACU}) as acumulado, sum(venta) filter (where {ACU_A}) as acumulado_ant from v"]],
@@ -62,8 +65,8 @@ CONSULTAS = {
            for x in (" and linea_negocio <> 'TallerServicio' and familia <> '(Predeterminada)'",) for y in ("", x)],
     "V1": [[TOTAL + mes(2026, 11)]],
     "V2": [[TOTAL + mes(2026, 11, "and segmento = 'TYCMORS'")]],
-    "V3": [[TOTAL + mes(2026, 11, f"and sucursal in (select sucursal from public.regiones where {c})")] for c in ("zona = 'ZONA CHIHUAHUA'", "plaza = 'PLAZA CHIHUAHUA'")],
-    "V4": [[TOTAL + mes(2026, 10)]],
+    "V3": [[TOTAL + mes(2026, 11, c)] for c in CHIH],
+    "V4": [[TOTAL + mes(2026, 10, c)] for c in CHIH],
     "V5": [[f"select sum(unidades) as piezas, 100.0 * sum(unidades) / (select llantas_meta from public.metas, p where anio = y and mes = m) as pct_meta from v where {LC} and {MES}"]],
     "V6": [["select (x->>'F1')::numeric as f1, (x->>'F2')::numeric as f2, (x->>'F3')::numeric as f3, (x->>'OTROS')::numeric as otros"
             " from p, jsonb_array_elements(to_jsonb(public.controles_fuentes())) x where (x->>'anio')::int = y and (x->>'mes')::int = m"]],

@@ -1,11 +1,27 @@
 # C-05 · Evaluación del chat
 
-**Estado: PENDIENTE.** El chat todavía no se ha evaluado con el modelo real: la función `preguntar` no está desplegada en desarrollo, y la despliega el Orquestador (D-96). No hay aciertos, tiempos ni costos medidos. Que las pruebas de C-05 pasen no dice qué tan bien contesta: usan respuestas simuladas.
+**Estado: cumple el criterio en cifras, preguntas sin datos, tiempo y formato mínimo. Falta un paso:** volver a pegar `index.ts` en desarrollo. En la vuelta 3, una respuesta trajo una tabla sin renglones; ya está corregido en el código, pero **no se ha probado con el modelo real**, solo con respuestas simuladas.
+
+Las tres vueltas se corrieron el 25 dic 2026 contra la función desplegada en desarrollo, con ventas al 21 dic 2026.
+
+| | Meta | Vuelta 1 | Vuelta 2 | Vuelta 3 |
+|---|---|---|---|---|
+| Cifras correctas (24 con datos) | ≥ 90 % (22) | 21; 23 con la vara corregida¹ | 23 | **24** |
+| Sin datos: lo dicen (4)³ | 4 | 4 | 4 | **4** |
+| Respuestas en < 30 s (28) | 90 % | 28 | 28 | **28** |
+| Mediana / p90 | — | 12 s / 26 s | 12 s / 23 s | **11 s / 21 s** |
+| Con "Cómo lo calculé" y "Datos al" (28) | 100 % | 28 | 28 | **28** |
+| Tablas sin renglones² | 0 | 0 de 15 | 3 de 15 | **1 de 14** |
+| Costo promedio por pregunta | reportado | USD 0.0214 | USD 0.0212 | **USD 0.0206** |
+
+¹ Dos de las tres fallas eran de las cifras esperadas, no del chat (ver Ajustes).
+² No es parte del criterio de la épica, pero la persona ve una tabla vacía. El evaluador ahora lo cuenta como falta de formato; por eso ese renglón dice "No" en el resultado de abajo.
+³ El evaluador revisa que lo declaren. Se revisó además a mano que no inventan: N1 a N3 no traen ninguna cifra; D8 ofrece como contexto cifras de venta, piezas, margen y utilidad, y coinciden con SQL directo.
 
 ## Qué está listo
 
 - `tests/chat/preguntas.yaml`: 28 preguntas en español, con las 8 de Salomón, seguimientos y 4 que no tienen datos (deben decirlo sin inventar cifras).
-- `tests/chat/esperados.py`: calcula las cifras correctas de las 24 restantes con SQL directo en desarrollo. Ya corrió, con ventas al 21 dic 2026; quedan en `privado/`, sin versionar.
+- `tests/chat/esperados.py`: calcula las cifras correctas de las 24 restantes con SQL directo en desarrollo. Quedan en `privado/`, sin versionar.
 - `tests/chat/evaluar.py`: hace las preguntas, compara cifras (±0.5 %), revisa el formato y mide tiempo y costo.
 
 ## Cómo correrla
@@ -18,7 +34,7 @@ python tests/chat/esperados.py
 python tests/chat/evaluar.py
 ```
 
-El evaluador da acceso al usuario `PRUEBA_direccion` solo mientras corre y borra sus conversaciones al terminar. Cada corrida gasta saldo de Anthropic, con un máximo de 8 consultas por pregunta. Para probar pocas: `--solo V1,V2`.
+El evaluador usa a `PRUEBA_direccion`, que en desarrollo ya está en la lista, y borra sus conversaciones al terminar. Cada corrida gasta saldo de Anthropic, con un máximo de 8 consultas por pregunta. Para probar pocas: `--solo V1,V2`.
 
 ## Criterio para pasar a producción
 
@@ -35,9 +51,67 @@ Si no se cumple, se ajustan las instrucciones, el glosario o las vistas, y cada 
 ## Resultado
 
 <!-- evaluacion:inicio -->
-Sin corridas todavía.
+Corrida del 2026-12-25 14:47 en desarrollo, modelo `claude-sonnet-5-5`, 28 preguntas.
+
+| Criterio | Resultado | ¿Cumple? |
+|---|---|---|
+| ≥ 90 % de las preguntas con datos, con cifras correctas (±0.5 %) | 24 de 24 | Sí |
+| Las preguntas sin datos lo dicen | 4 de 4 | Sí |
+| 90 % de las respuestas en < 30 s | 28 de 28; mediana 11 s, p90 21 s | Sí |
+| 100 % con "Cómo lo calculé" y "Datos al" y formato completo | 27 de 28 | **No** |
+| Costo promedio por pregunta | USD 0.0206; tokens: 2,062 de entrada, 12,394 de caché, 1,417 de salida | — |
+
+| Pregunta | Acierto | Segundos | Formato |
+|---|---|---|---|
+| D1 | sí | 18 | completo |
+| D2 | sí | 18 | completo |
+| D3 | sí | 21 | completo |
+| D4 | sí | 23 | completo |
+| D5 | sí | 18 | completo |
+| D6 | sí | 17 | tabla vacía |
+| D7 | sí | 15 | completo |
+| D8 | sí | 22 | completo |
+| V1 | sí | 11 | completo |
+| V2 | sí | 7 | completo |
+| V3 | sí | 11 | completo |
+| V4 | sí | 10 | completo |
+| V5 | sí | 12 | completo |
+| V6 | sí | 11 | completo |
+| V7 | sí | 15 | completo |
+| V8 | sí | 14 | completo |
+| V9 | sí | 8 | completo |
+| V10 | sí | 11 | completo |
+| V11 | sí | 9 | completo |
+| V12 | sí | 12 | completo |
+| V13 | sí | 10 | completo |
+| V14 | sí | 8 | completo |
+| V15 | sí | 15 | completo |
+| V16 | sí | 6 | completo |
+| V17 | sí | 7 | completo |
+| N1 | sí | 4 | completo |
+| N2 | sí | 4 | completo |
+| N3 | sí | 4 | completo |
 <!-- evaluacion:fin -->
+
+El detalle de cada vuelta (preguntas, respuestas y SQL) está en `privado/chat-detalle-vuelta1.json` a `-vuelta3.json`, sin versionar. El costo de cada vuelta salió de la bitácora al terminar; los archivos lo guardan a partir de la siguiente corrida.
 
 ## Ajustes
 
-Ninguno todavía.
+| Vuelta | Qué falló | Causa | Ajuste |
+|---|---|---|---|
+| 1 → 2 | D7: porcentaje de las 3 marcas principales | El glosario decía "excluye TallerServicio" sin aclarar que es una línea de negocio; el chat lo buscó como marca | Glosario, término "Concentración" (`0034`) |
+| 1 → 2 | V3 y V4: "¿Y en Chihuahua?", "Compáralo con octubre" | Error de la vara. Siguen a "¿Y solo TYCMORS?" y el chat conservó ese filtro, como piden sus instrucciones; las cifras esperadas no lo traían | `tests/chat/esperados.py` |
+| 2 → 3 | D4, D6 y V6: tabla con título y columnas, sin renglones. En D4, además, faltó la cifra esperada, que iba en la tabla | El modelo a veces la manda así | Instrucciones (`0034`); el evaluador ahora lo detecta |
+| Después de la 3 | D6: otra tabla sin renglones | Error de `index.ts`: revisaba el número de celdas, pero dejaba pasar una tabla vacía | `index.ts` pide los renglones una vez; si no llegan, entrega la respuesta sin tabla y lo anota en los Logs de la función |
+
+## Qué falta
+
+1. Pegar otra vez `supabase/functions/preguntar/index.ts` en desarrollo (guía, paso 3).
+2. Repetir las preguntas afectadas: `python tests/chat/evaluar.py --solo D4,D6,V6`. Reemplaza el resultado de arriba por uno parcial; para dejar el completo, corre sin `--solo`. Si en los Logs de la función sale "se entregó sin tabla", el código la quitó porque el modelo no la llenó.
+3. En producción: `0034` y el mismo `index.ts` (`docs/reportes/C-05-produccion.md`, paso 6).
+
+## Alcance de la medición
+
+- El evaluador compara cifras. No califica si la redacción contesta todo lo que se preguntó.
+- Las preguntas abiertas (D3 a D7) aceptan más de una lectura válida.
+- Son 28 preguntas por vuelta y el modelo no contesta siempre igual: entre vueltas puede variar una o dos.

@@ -459,3 +459,27 @@ def test_0033_idempotente_y_no_pisa_lo_editado(esc):
         cn.execute(SQL_0033)
         for x, y in zip(antes, _huella(cn)):
             assert x == y
+
+
+def test_0034_cambia_solo_el_texto_original(esc):
+    """C-05b: ajusta glosario e instrucciones, dos veces da lo mismo y no pisa lo editado."""
+    cn, *_ = esc
+    sql = (MIGRACIONES / "0034_c05b_ajustes_chat.sql").read_text(encoding="utf-8")
+    leer = "select g.como_se_calcula, g.columnas, c.valor from analitica.glosario g, public.configuracion c where g.termino = 'Concentración' and c.clave = 'chat_instrucciones'"
+    cn.execute("delete from analitica.glosario where termino = 'Concentración'")
+    cn.execute("delete from public.configuracion where clave = 'chat_instrucciones'")
+    cn.execute((MIGRACIONES / "0032_c05_analitica.sql").read_text(encoding="utf-8"))
+    cn.execute(SQL_0033)
+    original = cn.execute(leer).fetchone()
+    cn.execute(sql)
+    nuevo = cn.execute(leer).fetchone()
+    assert all(a != b for a, b in zip(original, nuevo)) and "linea_negocio" in nuevo[0] and "renglones vacíos" in nuevo[2]
+    cn.execute(sql)
+    assert cn.execute(leer).fetchone() == nuevo
+    for col, valor in (("como_se_calcula", "PRUEBA"), ("columnas", "PRUEBA")):
+        cn.execute("update analitica.glosario set como_se_calcula = %s, columnas = %s where termino = 'Concentración'", original[:2])
+        cn.execute(f"update analitica.glosario set {col} = %s where termino = 'Concentración'", (valor,))
+        _conf(cn, "chat_instrucciones", "PRUEBA instrucciones")
+        antes = cn.execute(leer).fetchone()
+        cn.execute(sql)
+        assert cn.execute(leer).fetchone() == antes
