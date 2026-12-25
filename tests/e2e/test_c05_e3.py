@@ -177,6 +177,8 @@ def test_aviso_de_mes_cerrado_en_el_tablero(pagina, usuarios, cerrado):
     else:
         assert "Día hábil" in txt and pagina.locator("#mes-cerrado").count() == 0
     assert not pagina.errores
+    pagina.wait_for_load_state("networkidle")
+    pagina.unroute_all(behavior="wait")  # que no quede una petición simulada en vuelo al cerrar
 
 
 @pytest.mark.parametrize("cerrado", [True, False])

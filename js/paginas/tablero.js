@@ -71,7 +71,7 @@ function lineaMeta(et, v, meta, cierre, d) {
     el('div', { class: 'fila entre', style: { fontSize: '13px' } }, el('span', {}, et),
       el('b', {}, tieneMeta ? `${num(v)} de ${num(meta)}${p !== null ? ` · ${p}%` : ''}` : `${num(v)} · sin meta`)),
     tieneMeta ? barraRitmo(v, meta, d.dias_habiles ? (d.dia_habil || 0) / d.dias_habiles : 0) : null,
-    el('div', { class: 'peq' }, cierre !== null && cierre !== undefined ? `Cierre estimado: ${num(cierre)}` : 'Cierre estimado: sin datos'));
+    d.cerrado_en ? null : el('div', { class: 'peq' }, cierre !== null && cierre !== undefined ? `Cierre estimado: ${num(cierre)}` : 'Cierre estimado: sin datos'));
 }
 
 function avisoCampo(sc) {
@@ -270,8 +270,8 @@ function nivelTotal(d) {
         el('span', { class: 'kpi-v' }, num(k.llantas), ' ', meta ? el('small', {}, `/ ${num(meta)}`) : null),
         meta ? [
           barraRitmo(k.llantas, meta, ritmo),
-          el('span', { class: 'kpi-n' }, `${pct(100 * k.llantas / meta, 0)} de la meta · ritmo esperado ${pct(100 * ritmo, 0)}`),
-          el('span', { class: ['kpi-n', k.cierre >= meta ? 'verde' : 'rojo'] },
+          el('span', { class: 'kpi-n' }, `${pct(100 * k.llantas / meta, 0)} de la meta${d.cerrado_en ? '' : ` · ritmo esperado ${pct(100 * ritmo, 0)}`}`),
+          d.cerrado_en ? null : el('span', { class: ['kpi-n', k.cierre >= meta ? 'verde' : 'rojo'] },
             `Cierre estimado ${num(k.cierre)} (${pct(100 * k.cierre / meta, 0)} de la meta)`),
         ] : el('span', { class: 'kpi-n' }, t.meta_mes && !t.meta_aplica ? 'la meta es nacional: quita el filtro de lugar para compararla'
           : `sin meta para ${mesCorto(d.mes)} ${d.anio}`)),
@@ -349,7 +349,7 @@ function tarjetaFuente(x, d) {
     panel,
     el('div', { class: 'col', style: { gap: '4px', fontSize: '13px' } },
       linea('Piezas real / meta', `${num(x.piezas)} / ${meta === null || meta === undefined ? '—' : num(meta)}${meta ? ` · ${pct(100 * x.piezas / meta, 0)}` : ''}`),
-      linea('Cierre estimado', meta ? `${num(x.cierre)} · ${pct(100 * x.cierre / meta, 0)} de la meta` : num(x.cierre)),
+      d.cerrado_en ? null : linea('Cierre estimado', meta ? `${num(x.cierre)} · ${pct(100 * x.cierre / meta, 0)} de la meta` : num(x.cierre)),
       x.fuente === 'F2'
         ? linea('Cuentas nuevas', ligaCuentas(x.meta_clientes === null || x.meta_clientes === undefined ? num(x.cuentas_nuevas) : `${num(x.cuentas_nuevas)} / ${num(x.meta_clientes)}`,
             { anio: d.anio, mes: d.mes, fuente: 'F2' }, `Ver las ${num(x.cuentas_nuevas)} cuentas nuevas de F2`))
@@ -523,7 +523,7 @@ function tablaSubsegmentos(d) {
   };
   const cumpl = (real, meta) => el('td', { class: ['der', meta && real >= meta && 'verde'] }, meta ? pct(100 * real / meta, 0) : '—');
   const cols = [{ titulo: 'Subsegmento', ancho: '18%' }, { titulo: 'Clientes', der: true }, { titulo: 'Llantas', der: true },
-    { titulo: 'Meta', der: true }, { titulo: '% cumpl.', der: true }, { titulo: 'Cierre est.', der: true },
+    { titulo: 'Meta', der: true }, { titulo: '% cumpl.', der: true }, { titulo: d.cerrado_en ? 'Cierre' : 'Cierre est.', der: true },
     { titulo: 'Llantas/cliente', der: true }, d.margen_visible ? { titulo: enLineas('Margen %', `(obj. ${num(d.margen_objetivo)})`), der: true } : null,
     { titulo: enLineas('Mezcla', 'HK / GY / Econ. %'), der: true }, { titulo: `vs ${mesCorto(d.ant_mes)}`, der: true }].filter(Boolean);
   const cuerpo = filas.map((s) => el('tr', {},
@@ -549,7 +549,7 @@ function tablaEdn(filas, d) {
   if (!filas?.length) return null;
   const cumpl = (r, m) => el('td', { class: ['der', m && r >= m && 'verde'] }, m ? pct(100 * r / m, 0) : '—');
   const cols = [{ titulo: 'EDN', ancho: '20%' }, { titulo: 'Cuentas nuevas', der: true }, { titulo: 'Meta', der: true }, { titulo: '% cumpl.', der: true },
-    { titulo: 'Piezas ctas. nuevas', der: true }, { titulo: 'Meta', der: true }, { titulo: '% cumpl.', der: true }, { titulo: 'Cierre est.', der: true },
+    { titulo: 'Piezas ctas. nuevas', der: true }, { titulo: 'Meta', der: true }, { titulo: '% cumpl.', der: true }, { titulo: d.cerrado_en ? 'Cierre' : 'Cierre est.', der: true },
     { titulo: `Interacciones ${d.anio}`, der: true }, { titulo: 'Primeros contactos', der: true }];
   return el('section', { class: 'tarjeta', 'aria-labelledby': 'edn-t' },
     el('h2', { id: 'edn-t' }, `Desempeño por EDN · ${mesLargo(d.mes)} ${d.anio}`),

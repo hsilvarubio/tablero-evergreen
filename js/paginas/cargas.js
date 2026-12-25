@@ -223,10 +223,9 @@ export function seccionCargas(recargar) {
         el('label', { for: 'carga-cerrado', style: { flexDirection: 'row', alignItems: 'center', gap: '8px', minHeight: '44px' } }, acepta, 'Cargar de todos modos')) : null,
       el('div', { class: 'peq' }, `${num(r.renglones)} renglones${descartadas ? ` · ${num(descartadas)} descartados (sin cliente o fecha, Total, Filtros)` : ''} · clientes sin ficha en el CRM: ${num(r.clientes_sin_ficha)}`),
       r.tipo === 'ventas' ? tabla(
-        [{ titulo: 'Mes' }, { titulo: 'Renglones', der: true }, { titulo: 'Al', der: true }, { titulo: 'Llanta Camión', der: true }, { titulo: 'Pilar 1', der: true }, { titulo: 'Efecto' }],
-        r.meses.map((m) => el('tr', {}, el('th', { scope: 'row' }, `${mesCorto(m.mes)} ${m.anio}`), el('td', { class: 'der' }, num(m.renglones)),
-          el('td', { class: 'der' }, fecha(m.al)), el('td', { class: 'der' }, num(m.piezas_lc)), el('td', { class: 'der' }, num(m.piezas_pilar)),
-          el('td', {}, m.ya_cargado ? 'reemplaza lo cargado' : 'nuevo'))))
+        [{ titulo: 'Mes' }, { titulo: 'Renglones', der: true }, { titulo: 'Al', der: true }, { titulo: 'Llanta Camión', der: true }, { titulo: 'Pilar 1', der: true }],
+        r.meses.map((m) => el('tr', {}, el('th', { scope: 'row' }, `${mesCorto(m.mes)} ${m.anio}`, el('span', { class: 'peq', style: { display: 'block', fontWeight: '400' } }, m.ya_cargado ? 'reemplaza lo cargado' : 'nuevo')), el('td', { class: 'der' }, num(m.renglones)),
+          el('td', { class: 'der' }, fecha(m.al)), el('td', { class: 'der' }, num(m.piezas_lc)), el('td', { class: 'der' }, num(m.piezas_pilar)))))
         : el('div', { class: 'peq' }, `Lista del ${r.fecha_lista}`),
       el('div', { class: 'fila' }, confirmar, cancelar)));
   }
@@ -344,7 +343,7 @@ function congelar() {
     if (error) { montar(msg, mensajeError(textoError(error))); boton.disabled = false; return; }
     montar(msg, mensajeExito(`Base congelada: ${num(data?.cuentas)} cuentas (${data?.meses || ''}). Las metas no se regeneran solas: córrelas desde el script o con generar_metas(true).`));
   } } }, 'Congelar cuentas base');
-  montar(caja, el('details', {}, el('summary', {}, 'Congelar cuentas base'),
+  montar(caja, el('details', {}, el('summary', { style: { padding: '12px 0' } }, 'Congelar cuentas base'),
     el('p', { class: 'peq' }, 'Recalcula qué clientes son base (compra en los 12 meses previos al corte). Úsalo cuando ya estén cargados esos 12 meses.'),
     el('label', { for: 'congelar-conf' }, 'Confirmación', conf), boton, msg));
   return caja;

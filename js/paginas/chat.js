@@ -50,7 +50,7 @@ function respuestaNodo(r, alSugerir) {
     r.cifras.length ? el('div', { class: 'kpis' }, r.cifras.map((c) => el('div', { class: 'kpi' }, el('span', { class: 'kpi-et' }, c.etiqueta),
       el('span', { class: 'kpi-v' }, valorFmt(c.valor, c.formato)), c.nota ? el('span', { class: 'kpi-n' }, c.nota) : null))) : null,
     r.grafica ? graficaChat(r.grafica) : null,
-    t ? el('section', { 'aria-label': t.titulo }, el('div', { class: 'fila entre' }, el('b', {}, t.titulo),
+    t ? el('section', { class: 'chat-tabla', 'aria-label': t.titulo }, el('div', { class: 'fila entre' }, el('b', {}, t.titulo),
       el('button', { type: 'button', class: 'btn btn-chico', on: { click: () => descargar(t).catch(() => montar(aviso, 'No se pudo crear el archivo.')) } }, 'Descargar a Excel')),
     el('div', { class: 'tabla-caja' }, tabla(t.columnas.map((c) => ({ titulo: c.titulo, der: der(c) })),
       t.renglones.map((f) => el('tr', {}, f.map((v, i) => el('td', { class: der(t.columnas[i]) ? 'der' : null }, celdaTexto(v, t.columnas[i])))))))) : null,

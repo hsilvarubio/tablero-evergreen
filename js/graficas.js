@@ -3,7 +3,8 @@ import { el, svg, num, dinero, pct } from './ui.js';
 
 const COLORES = ['#1F5FAF', '#7A8699', '#C8102E', '#0F1B2D'];
 const VERDE = '#17603A', ROJO = '#C8102E', TEXTO = '#5B6676';
-const G = { W: 760, H: 280, x0: 64, x1: 748, y0: 228, y1: 22 };
+// El dibujo se hace del ancho de la pantalla en vez de encogerse: así la letra conserva su tamaño.
+const medidas = () => { const W = Math.min(760, Math.max(330, innerWidth - 60)); return { W, H: 280, x0: W > 400 ? 64 : 50, x1: W - 6, y0: 228, y1: 22 }; };
 
 /** Valor según su formato: dinero, entero, decimal, porcentaje o texto. */
 export function valorFmt(v, formato) {
@@ -36,8 +37,17 @@ function marcas(min, max) {
 
 const recortar = (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
+/** Etiqueta del eje en uno o dos renglones de hasta n letras. */
+function renglones(t, n) {
+  if (t.length <= n) return [t];
+  const p = t.split(' ');
+  let uno = p.shift();
+  while (p.length && `${uno} ${p[0]}`.length <= n) uno += ` ${p.shift()}`;
+  return p.length ? [recortar(uno, n), recortar(p.join(' '), n)] : [recortar(uno, n)];
+}
+
 export function graficaChat(g) {
-  const n = g.etiquetas.length;
+  const G = medidas(), n = g.etiquetas.length;
   const paso = (G.x1 - G.x0) / n;
   const cx = (i) => G.x0 + paso * (i + 0.5);
   const cascada = g.tipo === 'cascada';
@@ -63,7 +73,7 @@ export function graficaChat(g) {
     cuerpo = tramos.map((t, i) => [
       rect(cx(i) - w / 2, w, t.de, t.a, t.total ? COLORES[0] : t.v >= 0 ? VERDE : ROJO, `${g.etiquetas[i]}: ${valorFmt(t.v, g.formato)}`),
       i < n - 1 ? svg('line', { x1: cx(i) + w / 2, x2: cx(i + 1) - w / 2, y1: y(t.a), y2: y(t.a), stroke: '#7A8699', 'stroke-dasharray': '3 3' }) : null,
-      rotulo(cx(i), Math.max(t.de, t.a), `${!t.total && t.v > 0 ? '+' : ''}${corto(t.v, g.formato)}`)]);
+      !t.total && paso < 44 ? null : rotulo(cx(i), Math.max(t.de, t.a), `${!t.total && t.v > 0 ? '+' : ''}${corto(t.v, g.formato)}`)]);
   } else if (g.tipo === 'linea') {
     cuerpo = g.series.map((s, k) => {
       const pts = s.valores.map((v, i) => (v === null ? null : [cx(i), y(v), v, i])).filter(Boolean);
@@ -74,10 +84,14 @@ export function graficaChat(g) {
     const w = (paso * 0.7) / g.series.length;
     cuerpo = g.series.map((s, k) => s.valores.map((v, i) => (v === null ? null : [
       rect(cx(i) - paso * 0.35 + w * k, Math.max(1, w - 2), 0, v, COLORES[k % 4], `${s.nombre}, ${g.etiquetas[i]}: ${valorFmt(v, g.formato)}`),
-      g.series.length === 1 && n <= 12 ? rotulo(cx(i), Math.max(v, 0), corto(v, g.formato)) : null])));
+      g.series.length === 1 && paso >= 44 ? rotulo(cx(i), Math.max(v, 0), corto(v, g.formato)) : null])));
   }
 
-  const cada = Math.ceil(n / 14), largo = Math.max(4, Math.floor((paso * cada) / 6.2));
+  const cada = Math.ceil(n / (G.W / 54)), largo = Math.max(4, Math.floor((paso * cada) / 7.4));  // 7.4 = ancho medio de una mayúscula
+  const rotuloEje = (lineas, i, t) => {
+    const medio = Math.max(...lineas.map((r) => r.length)) * 4.2;  // sin esto, la última etiqueta se sale del dibujo
+    return svg('text', {}, lineas.map((r, k) => svg('tspan', { x: Math.min(cx(i), G.W - medio), y: G.y0 + 20 + 14 * k }, r)), svg('title', {}, t));
+  };
   const resumen = g.series.map((s) => `${s.nombre}: ${s.valores.map((v, i) => `${g.etiquetas[i]} ${valorFmt(v, g.formato)}`).join(', ')}`).join('. ');
   return el('figure', { class: 'grafica chat-grafica' },
     el('figcaption', { class: 'fila entre' }, el('b', {}, g.titulo),
@@ -87,5 +101,5 @@ export function graficaChat(g) {
       svg('g', { 'font-family': 'Inter', 'font-size': 11, fill: TEXTO, 'text-anchor': 'end' }, eje.map((v) => svg('text', { x: G.x0 - 6, y: y(v) + 4 }, corto(v, g.formato)))),
       svg('g', { 'font-family': 'Inter', 'font-size': 11, 'font-weight': 600, fill: '#0F1B2D', 'text-anchor': 'middle' }, cuerpo),
       svg('g', { 'font-family': 'Inter', 'font-size': 11, fill: TEXTO, 'text-anchor': 'middle' },
-        g.etiquetas.map((t, i) => (i % cada ? null : svg('text', { x: cx(i), y: G.y0 + 20 }, recortar(String(t), largo), svg('title', {}, t)))))));
+        g.etiquetas.map((t, i) => (i % cada ? null : rotuloEje(renglones(String(t), largo), i, t))))));
 }
