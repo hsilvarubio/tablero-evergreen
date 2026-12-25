@@ -89,3 +89,25 @@ Contacto: `nombre`, `puesto`, `celular`, `telefono`, `email`, `contacto nuevo`.
 - **Caída**: agenda (C-01, `_caida_clientes`) = venta del año en curso < 60% del mismo periodo del año anterior. Pantalla de clientes y agenda de Héctor Real (D-58, `_caida_3m`): últimos 3 meses calendario completos contra los mismos del año anterior. Ambas leen `ventas` y caen al histórico solo para meses que falten.
 - **Agenda**: se calcula con funciones SQL (`agenda_edn()`, `agenda_puente()`, `agenda_comercial()`) que devuelven la lista priorizada del usuario que llama.
 - **Tablero**: funciones SQL (`tablero_resumen(filtros)`, etc.) que devuelven agregados. Las columnas de margen solo se llenan si `rol_actual()` está en (admin, direccion, comercial, puente) (D-25).
+
+## Agregado en C-05
+
+**Solo lectura (0030, D-87).** Quedan sin permiso de ejecución `editar_cliente`, `guardar_contacto`, `baja_contacto`, `marcar_cambios_enviados`, `conciliar_cambios_crm`, `catalogos_edicion` y `puede_editar`. `cambios_crm` y `contactos_beta` se conservan como historia. `registrar_interaccion` ya no crea empresas.
+
+**Cierre de mes (0031, D-86).**
+
+| Tabla | Qué guarda | Quién la lee |
+|---|---|---|
+| `cierres_mes` | Un renglón por mes que se ha cerrado: estado, quién y cuándo cerró o reabrió, motivo | Todos: mes, estado y fecha. Lo demás, por `cierres_lista()` (admin) |
+| `cierres_ventas` | Foto de los renglones de Llanta Camión del mes, con su fuente y el EDN que suma esas piezas | Solo funciones (lleva utilidad) |
+| `cierres_cuentas` | Foto de las cuentas nuevas del mes: tipo, piezas, EDN acreditado, motivo | Solo funciones |
+| `cierres_bitacora` | Cada cierre y reapertura, con el resumen de cifras | Admin |
+
+- `cerrar_mes(anio, mes)` y `reabrir_mes(anio, mes, motivo)`: solo admin. Reabrir exige motivo y borra la foto.
+- Mes cerrado = se lee la foto; mes abierto = se calcula en vivo. Lo resuelven `_cuentas_nuevas_mes`, `v_ventas_fuente`, `tablero_resumen`, `tablero_edn` y `desempeno_edn`.
+- El crédito que vale en un mes abierto se calcula siempre en vivo, también el ganado en un mes ya cerrado.
+- Cargar ventas de un mes cerrado pide confirmar y no cambia la foto.
+
+**Capa `analitica` (0032, D-90).** Vistas `ventas`, `clientes`, `calendario`, `metas`, `fuentes_mes`, `cuentas_nuevas_mes`, `actividad_edn`, `expedientes_edn` y `cierres_mes`, más la tabla `glosario`. Sin RFC, contactos ni notas. Solo las lee el rol `analista_ia` (sin inicio de sesión), dueño de `chat_consultar(sql)`, que ejecuta una consulta de lectura con tope de 15 s y 2,000 renglones, y que solo puede llamar `service_role`.
+
+**Chat (0033, D-88 a D-93).** `chat_usuarios` (lista blanca), `chat_conversaciones` y `chat_mensajes` (solo su dueño), `chat_bitacora` (solo admin). La página usa `chat_acceso`, `chat_lista`, `chat_crear`, `chat_renombrar` y `chat_leer`; la función `preguntar` usa `chat_iniciar`, `chat_consultar` y `chat_terminar`. La configuración `chat_*` solo la lee admin.

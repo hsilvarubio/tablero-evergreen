@@ -232,3 +232,32 @@ td.ambar { color: var(--chip-ambar); font-weight: 600; }
   .casilla input { min-height: 22px; }
   .liga-cuentas { display: inline-flex; align-items: center; min-height: var(--toque); }
 }
+
+/* ---------- Pregúntale al negocio (C05-E5) ---------- */
+.chat { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--e-4); align-items: start; }
+.chat-lateral { display: flex; flex-direction: column; gap: var(--e-2); position: sticky; top: var(--e-3); max-height: calc(100vh - 24px); overflow-y: auto; }
+.chat-lista, .chat-hilo, .chat-principal { display: flex; flex-direction: column; gap: var(--e-3); min-width: 0; }
+.chat-lista { gap: var(--e-1); }
+.chat-item { display: flex; align-items: center; gap: var(--e-1); }
+.chat-item .enlace-btn { font-size: 12px; min-height: var(--toque); }
+.chat-conv { flex: 1; min-width: 0; min-height: var(--toque); text-align: left; background: none; border: 0; border-radius: var(--r-chico); padding: 6px 10px; font: 500 13px var(--f-texto); color: var(--texto); cursor: pointer; overflow-wrap: anywhere; }
+.chat-conv .peq { display: block; }
+.chat-conv:hover, .chat-conv[aria-current="true"] { background: var(--linea); }
+.chat-renombrar { flex: 1; display: flex; flex-direction: column; gap: var(--e-2); }
+.chat-preg { align-self: flex-end; max-width: 85%; background: var(--marino); color: #fff; border-radius: var(--r-grande); padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere; scroll-margin-top: var(--e-3); }
+.chat-conclusion { font-size: 16px; line-height: 1.5; white-space: pre-line; }
+.chat-como { white-space: pre-line; font-size: 13px; line-height: 1.5; padding-top: var(--e-1); }
+.chat-resp summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--enlace); min-height: var(--toque); display: flex; align-items: center; }
+.chat-resp .btn-chico, .chat-sug .btn, .chat-abrir { min-height: var(--toque); }
+.chat-grafica { margin: 0; }
+.chat-sug { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.chat-sug .btn { white-space: normal; text-align: left; justify-content: flex-start; font-weight: 500; }
+.chat-forma { position: sticky; bottom: 0; display: flex; gap: var(--e-2); align-items: flex-end; background: var(--fondo); padding: var(--e-2) 0 var(--e-3); }
+.chat-forma label { flex: 1; }
+.chat-abrir { display: none; }
+@media (max-width: 800px) {
+  .chat { grid-template-columns: minmax(0, 1fr); }
+  .chat-abrir { display: inline-flex; }
+  .chat-lateral { display: none; position: static; max-height: none; }
+  .chat-lateral.abierto { display: flex; }
+}
