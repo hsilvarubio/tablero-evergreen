@@ -506,6 +506,27 @@ class Carga:
         self.bitacora("contactos_crm", archivo.name, len(filas))
         return filas
 
+    def sin_confirmar(self, meses: list[tuple[int, int]]) -> set[tuple[int, int]]:
+        """D-86: avisa de los meses cerrados y pide confirmar. Devuelve los que no se confirmaron: se omiten y la carga sigue,
+        para que los recálculos del final siempre corran."""
+        if isinstance(self.rest, SinBase):
+            return set()
+        omitir = set()
+        cerrados = {(x["anio"], x["mes"]) for x in self.rest._r("GET", "cierres_mes?select=anio,mes&estado=eq.cerrado").json()}
+        for a, m in meses:
+            if (a, m) not in cerrados:
+                continue
+            frase = f"CARGAR {a}-{m:02d}"
+            print(f"  AVISO: {a}-{m:02d}: el mes está cerrado; la foto no cambia hasta reabrirlo.")
+            try:
+                escrito = input(f"  Escribe {frase} para cargarlo de todos modos: ").strip()
+            except EOFError:
+                escrito = ""
+            if escrito != frase:
+                print(f"  OMITIDO: no se tocaron las ventas de {a}-{m:02d}.")
+                omitir.add((a, m))
+        return omitir
+
     # --- ventas (reemplaza los meses de cada archivo) ---
     def ventas(self, archivos: list[Path], solo_mes: tuple[int, int] | None = None):
         t0 = time.time()
@@ -525,6 +546,12 @@ class Carga:
                 if am in vistos:
                     print(f"  AVISO {archivo.name} trae {am[0]}-{am[1]:02d}, que ya venía en {vistos[am]}: queda el último archivo")
                 vistos[am] = archivo.name
+            omitir = self.sin_confirmar(meses)
+            if omitir:
+                filas = [x for x in filas if (x["anio"], x["mes"]) not in omitir]
+                meses = [am for am in meses if am not in omitir]
+                if not filas:
+                    continue
             for a, m in meses:
                 self.rest.borrar("ventas", f"anio=eq.{a}&mes=eq.{m}")
             todas = [x for x in todas if (x["anio"], x["mes"]) not in set(meses)]
@@ -676,7 +703,7 @@ def controles(c: Carga, clientes, ventas, productos, prospectos, en_seco=False):
             for f in filas:
                 suma = f["F1"] + f["F2"] + f["F3"] + f["OTROS"]
                 print(f"  {f['anio']}-{f['mes']:02d}: total {f['total']:,.0f} · F1 {f['F1']:,.0f} · F2 {f['F2']:,.0f} · "
-                      f"F3 {f['F3']:,.0f} · Otros {f['OTROS']:,.0f}" + ("" if abs(suma - f["total"]) < 0.01 else "  AVISO no cuadra"))
+                      f"F3 {f['F3']:,.0f} · Otros {f['OTROS']:,.0f}" + (" · mes cerrado" if f.get("cerrado") else "") + ("" if abs(suma - f["total"]) < 0.01 else "  AVISO no cuadra"))
         except RuntimeError as e:
             print(f"  (controles por fuente no disponibles: {str(e)[:120]})")
     if prospectos and not en_seco:

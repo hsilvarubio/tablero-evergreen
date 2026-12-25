@@ -212,8 +212,15 @@ export function seccionCargas(recargar) {
   function mostrarResumen(id, r, descartadas) {
     const confirmar = el('button', { type: 'button', class: 'btn btn-primario', on: { click: () => confirmarCarga(id, r, confirmar) } }, 'Confirmar carga');
     const cancelar = el('button', { type: 'button', class: 'btn', on: { click: async () => { await sb.rpc('carga_cancelar', { p_carga: id }); montar(salida, el('p', { class: 'sub' }, 'Carga cancelada.')); } } }, 'Cancelar');
+    // D-86: un mes cerrado se puede recargar, pero solo si el admin lo confirma.
+    const cerrados = (r.meses || []).filter((m) => m.cerrado);
+    const acepta = el('input', { id: 'carga-cerrado', type: 'checkbox', style: { width: 'auto' }, on: { change: () => { confirmar.disabled = !acepta.checked; } } });
+    confirmar.disabled = cerrados.length > 0;
     montar(salida, el('section', { class: 'tarjeta gris', id: 'resumen-carga' },
       el('h3', {}, `Resumen de ${r.archivo}`),
+      cerrados.length ? el('div', { class: 'aviso ambar' },
+        `${cerrados.map((m) => `${mesCorto(m.mes)} ${m.anio}`).join(', ')}: el mes está cerrado. Se guardan las ventas, pero la foto no cambia hasta reabrirlo.`,
+        el('label', { for: 'carga-cerrado', style: { flexDirection: 'row', alignItems: 'center', gap: '8px', minHeight: '44px' } }, acepta, 'Cargar de todos modos')) : null,
       el('div', { class: 'peq' }, `${num(r.renglones)} renglones${descartadas ? ` · ${num(descartadas)} descartados (sin cliente o fecha, Total, Filtros)` : ''} · clientes sin ficha en el CRM: ${num(r.clientes_sin_ficha)}`),
       r.tipo === 'ventas' ? tabla(
         [{ titulo: 'Mes' }, { titulo: 'Renglones', der: true }, { titulo: 'Al', der: true }, { titulo: 'Llanta Camión', der: true }, { titulo: 'Pilar 1', der: true }, { titulo: 'Efecto' }],
@@ -292,7 +299,7 @@ export function seccionCargas(recargar) {
       }
       for (const m of r.meses) {
         avance.textContent = `Guardando ${mesCorto(m.mes)} ${m.anio}…`;
-        const x = await sb.rpc('carga_confirmar_mes', { p_carga: id, p_anio: m.anio, p_mes: m.mes });
+        const x = await sb.rpc('carga_confirmar_mes', { p_carga: id, p_anio: m.anio, p_mes: m.mes, ...(m.cerrado ? { p_aceptar_cerrado: true } : {}) });
         if (x.error) throw x.error;
       }
       avance.textContent = 'Cerrando la carga…';
@@ -315,7 +322,7 @@ export function seccionCargas(recargar) {
         tabla([{ titulo: 'Mes' }, { titulo: 'Total', der: true }, { titulo: 'Pilar 1', der: true }, { titulo: 'F1', der: true },
           { titulo: 'F2', der: true }, { titulo: 'F3', der: true }, { titulo: 'Otros', der: true }],
         (ctl.data || []).filter((f) => meses.has(`${f.anio}-${f.mes}`)).map((f) => el('tr', {},
-          el('th', { scope: 'row' }, `${mesCorto(f.mes)} ${f.anio}`), el('td', { class: 'der' }, num(f.total)), el('td', { class: 'der' }, num(f.pilar)),
+          el('th', { scope: 'row' }, `${mesCorto(f.mes)} ${f.anio}${f.cerrado ? ' (cerrado)' : ''}`), el('td', { class: 'der' }, num(f.total)), el('td', { class: 'der' }, num(f.pilar)),
           el('td', { class: 'der' }, num(f.F1)), el('td', { class: 'der' }, num(f.F2)), el('td', { class: 'der' }, num(f.F3)), el('td', { class: 'der' }, num(f.OTROS))))));
     } catch (e) {
       montar(salida, mensajeError(`${textoError(e)} · Lo ya guardado queda por mes completo; vuelve a subir el archivo para terminar.`));

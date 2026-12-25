@@ -13,7 +13,7 @@ from utilerias_sql import db  # noqa: F401
 from utilerias_sql import ROLES, como, como_uno, crear_zonas, falla, rpc_json, uno, usuarios_por_rol
 
 FUNCIONES = ["public.carga_iniciar(text, text, date)", "public.carga_lote(uuid, jsonb)", "public.carga_resumen(uuid)",
-             "public.carga_confirmar_mes(uuid, integer, integer)", "public.carga_confirmar_credito(uuid)",
+             "public.carga_confirmar_mes(uuid, integer, integer, boolean)", "public.carga_confirmar_credito(uuid)",
              "public.carga_cerrar(uuid)", "public.carga_cancelar(uuid)"]
 INTERNAS = ["public._exigir_admin()", "public._carga_mia(uuid)"]
 

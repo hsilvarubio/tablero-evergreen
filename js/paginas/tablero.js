@@ -43,7 +43,7 @@ async function inicioEdn(cont, { perfil }) {
       el('section', { class: 'tarjeta movil-t', 'aria-labelledby': 'avance-t' },
         el('div', { class: 'fila entre' },
           el('h2', { id: 'avance-t' }, `Mi avance de ${mes}`),
-          el('span', { class: 'peq' }, d.datos_al ? `ventas al ${fecha(d.datos_al)} · día hábil ${d.dia_habil} de ${d.dias_habiles}` : 'sin ventas cargadas')),
+          el('span', { class: 'peq' }, d.datos_al ? `ventas al ${fecha(d.datos_al)} · ${d.cerrado_en ? `mes cerrado el ${fecha(d.cerrado_en)}` : `día hábil ${d.dia_habil} de ${d.dias_habiles}`}` : 'sin ventas cargadas')),
         lineaMeta('Cuentas nuevas', d.cuentas_nuevas, d.meta_cuentas, d.cierre_cuentas, d),
         lineaMeta('Piezas de mis cuentas nuevas', d.piezas_nuevas, d.meta_piezas, d.cierre_piezas, d),
         el('div', { class: 'fila entre', style: { fontSize: '13px', paddingTop: '4px' } },
@@ -244,7 +244,8 @@ function contenido(d) {
   return el('div', { class: 'col', style: { gap: '24px' } },
     el('div', { class: 'aviso', role: 'note', id: 'datos-al' },
       el('b', {}, `Ventas registradas al ${fecha(d.datos_al, true)}`),
-      ` · Día hábil ${d.dia_habil} de ${d.dias_habiles} de ${mesLargo(d.mes)} ${d.anio}`),
+      d.cerrado_en ? [` · ${mesLargo(d.mes)} ${d.anio} · `, el('b', { id: 'mes-cerrado' }, `Mes cerrado el ${fecha(d.cerrado_en, true)}`)]
+        : ` · Día hábil ${d.dia_habil} de ${d.dias_habiles} de ${mesLargo(d.mes)} ${d.anio}`),
     nivelTotal(d),
     nivelPilar(d),
     tablaEdn(d.edn, d));

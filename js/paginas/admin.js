@@ -1,8 +1,9 @@
-// Administración (mockup Admin.dc.html): usuarios y cargas.
+// Administración (mockup Admin.dc.html): usuarios, cargas y cierre de mes (D-86).
 // El alta de usuarios en esta beta es solo por scripts/crear_usuarios.py (CLAUDE.md).
 import { sb } from '../supabase.js';
 import { el, montar, chip, num, fecha, mensajeError, textoError, vacio, tabla, ROL_TEXTO } from '../ui.js';
 import { seccionCargas } from './cargas.js';
+import { seccionCierres } from './cierres.js';
 
 export async function render(cont) {
   const [usr, car] = await Promise.all([
@@ -33,5 +34,8 @@ export async function render(cont) {
           el('h3', {}, 'Últimas cargas'),
           ultima.size ? [...ultima.values()].map((c) => el('div', { class: 'renglon' },
             el('span', {}, el('b', {}, c.tabla), el('br'), el('span', { class: 'sub' }, `${fecha(c.fecha)} · ${num(c.renglones)} renglones`))))
-            : vacio('Sin cargas registradas')))));
+            : vacio('Sin cargas registradas')),
+        el('section', { class: 'tarjeta', id: 'cierres' }, el('h2', {}, 'Cierre de mes'),
+          el('p', { class: 'peq' }, 'Al cerrar un mes, sus piezas por fuente y sus cuentas nuevas por EDN ya no cambian.'),
+          seccionCierres()))));
 }
