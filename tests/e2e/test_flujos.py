@@ -125,40 +125,6 @@ def test_e4_busqueda_rapida(pagina, usuarios):
     assert time.time() - t0 < 2.5  # incluye 400 ms de espera del teclado
 
 
-def test_e4_solicitud_de_correccion_llega_al_admin(navegador, servidor, usuarios, adm):
-    """C03-E8 (D-73) sustituye "Solicitar corrección": el puente edita en la ficha, se ve de inmediato con la marca
-    "pendiente de CRM" y el cambio llega a Admin → "Cambios por impactar en CRM", donde se marca como enviado."""
-    ctx = navegador.new_context(viewport={"width": 1440, "height": 900})
-    pg = ctx.new_page()
-    try:
-        entrar(pg, BASE_URL, usuarios["puente"])
-        pg.goto(BASE_URL + "/#/clientes/PRUEBA_1001")
-        pg.wait_for_selector("text=Datos del CRM")
-        assert pg.locator("text=Solicitar corrección de datos").count() == 0
-        pg.get_by_role("button", name="Editar parque y dirección").click()
-        pg.fill("#ed-parque_vehicular", "90")
-        pg.fill("#ed-com-unidades", "PRUEBA flujo e4")
-        pg.get_by_role("button", name="Guardar", exact=True).click()
-        pg.wait_for_selector("[data-campo='parque_vehicular'] .chip:text('pendiente de CRM')")
-        assert "90" in pg.locator("[data-campo='parque_vehicular']").inner_text()
-        ctx.close()
-        ctx = navegador.new_context(viewport={"width": 1440, "height": 900})
-        pg = ctx.new_page()
-        entrar(pg, BASE_URL, usuarios["admin"])
-        pg.goto(BASE_URL + "/#/admin")
-        sec = pg.locator("#cambios-crm")
-        fila = sec.locator("tr[data-cambio]", has_text="PRUEBA_Transportes Uno").filter(has_text="Parque vehicular").first
-        fila.wait_for()
-        assert "90" in fila.inner_text() and "PRUEBA_puente" in fila.inner_text()
-        fila.get_by_role("checkbox").check()
-        sec.get_by_role("button", name="Marcar como enviado").click()
-        sec.locator("text=1 cambio marcado como enviado a TI.").wait_for()
-    finally:
-        ctx.close()
-        _rest(adm, "PATCH", "clientes?id_crm=eq.PRUEBA_1001", json={"parque_vehicular": None},
-              headers={"Prefer": "return=minimal"})
-
-
 # ------------------------------------------------------------------ E5
 def _abrir_carga_pesada(movil):
     movil.locator("nav.nav-inferior a", has_text="Interacción").click()
@@ -168,7 +134,7 @@ def _abrir_carga_pesada(movil):
 
 
 def test_e5_registrar_interaccion_en_celular(movil, usuarios, adm):
-    # C02-E3 (D-52, D-54): contacto nuevo + siguiente paso del catálogo => el expediente se abre solo.
+    # C02-E3 (D-52, D-54): otra persona + siguiente paso del catálogo => el expediente se abre solo.
     entrar(movil, BASE_URL, usuarios["edn"])
     _abrir_carga_pesada(movil)
     movil.locator("button.seg", has_text="WhatsApp").click()
@@ -217,13 +183,14 @@ def test_c02_e3_tripartita_muestra_participantes(movil, usuarios):
     assert "participan" in aviso.inner_text()
 
 
-def test_e5_d15_no_abre_expediente(movil, usuarios):
+def test_e5_d15_no_abre_expediente(movil, usuarios, adm):
+    _rest(adm, "POST", "prospectos", headers={"Prefer": "return=minimal"}, json={
+        "empresa": "PRUEBA_Hombre Camión", "ciudad": "PRUEBA Ciudad 1", "subsegmento_estimado": "HOMBRES CAMION", "tipo": "Prospecto",
+        "origen": "evergreen", "unidades": 1, "zona": "PRUEBA_Z1"})
     entrar(movil, BASE_URL, usuarios["edn"])
     movil.goto(BASE_URL + "/#/interaccion")
-    movil.locator("summary", has_text="Nueva empresa").click()
-    movil.fill("#nueva-nombre", "PRUEBA_Hombre Camión Nuevo")
-    movil.select_option("#nueva-sub", "HOMBRES CAMION")
-    movil.click("text=Usar esta empresa")
+    movil.fill("#buscar-empresa", "PRUEBA_Hombre")
+    movil.click("text=PRUEBA_Hombre Camión")
     movil.wait_for_selector("text=No abre expediente:")
 
 

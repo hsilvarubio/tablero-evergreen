@@ -95,13 +95,13 @@ def test_expediente_por_tomar_y_cuenta_del_edn(esc):
     assert uno(cn, "select zona from public.cuentas where id = %s", (r["cuenta_id"],)) == Z1
 
 
-def test_empresa_nueva_crea_prospecto_edn(esc):
+def test_empresa_nueva_ya_no_se_da_de_alta(esc):
+    """D-87: ni con todos los datos; no deja prospecto, cuenta ni interacción."""
     cn, u, _ = esc
-    r = registrar(cn, u["edn"], nueva={"nombre": "PRUEBA_NUEVA SA", "ciudad": CIUDAD1, "subsegmento": GRANDES},
-                  **PASA)
-    origen, zona, creado = cn.execute("select origen, zona, creado_por from public.prospectos where empresa = 'PRUEBA_NUEVA SA'").fetchone()
-    assert (origen, zona, creado) == ("edn", Z1, u["edn"])
-    assert r["expediente_id"] is not None
+    sql, params = registrar_sql(nueva={"nombre": "PRUEBA_NUEVA SA", "ciudad": CIUDAD1, "subsegmento": GRANDES}, **PASA)
+    falla(cn, u["edn"], sql, params, exc=RAISE, match="no se dan de alta empresas")
+    assert uno(cn, "select count(*) from public.prospectos where empresa = 'PRUEBA_NUEVA SA'") == 0
+    assert uno(cn, "select count(*) from public.interacciones where usuario_id = %s", (u["edn"],)) == 0
 
 
 def test_datos_basicos_solo_si_faltan(esc):
@@ -116,8 +116,8 @@ def test_datos_basicos_solo_si_faltan(esc):
 def test_d15_prospecto_nuevo_hombres_camion(esc):
     """D-15/D-54: la interacción se registra, pero nunca abre expediente y dice por qué."""
     cn, u, _ = esc
-    r = registrar(cn, u["edn"], nueva={"nombre": "PRUEBA_HC", "ciudad": CIUDAD1, "subsegmento": HOMBRES},
-                  subsegmento=HOMBRES, **PASA)
+    pid = crear_prospecto(cn, "PRUEBA_HC", CIUDAD1, subsegmento=HOMBRES)
+    r = registrar(cn, u["edn"], prospecto_id=str(pid), subsegmento=HOMBRES, **PASA)
     assert r["expediente_id"] is None and r["primer_contacto"] is False
     assert "no abre expediente" in r["motivo_expediente"]
     assert uno(cn, "select count(*) from public.expedientes e join public.cuentas k on k.id = e.cuenta_id "
@@ -199,8 +199,8 @@ def test_medio_de_contacto_no_es_obligatorio(esc):
 
 def test_faltan_unidades_y_subsegmento(esc):
     cn, u, _ = esc
-    r = registrar(cn, u["edn"], nueva={"nombre": "PRUEBA_SIN_DATOS", "ciudad": CIUDAD1}, unidades=None,
-                  subsegmento=None, **PASA)
+    pid = crear_prospecto(cn, "PRUEBA_SIN_DATOS", CIUDAD1, subsegmento=None, unidades=None)
+    r = registrar(cn, u["edn"], prospecto_id=str(pid), unidades=None, subsegmento=None, **PASA)
     assert r["expediente_id"] is None
     assert {"las unidades", "el subsegmento"} <= set(r["faltan_expediente"])
 

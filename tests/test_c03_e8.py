@@ -12,6 +12,10 @@ Escenario (zonas PRUEBA_SQL_Z1/Z2):
 Nota de tiempo: dentro de una transacción now() es fijo, así que "el archivo llegó después de la edición" se simula
 con clientes.cargado_en = now() + 1 minuto, y "antes" con now() - 1 hora (como postgres; el disparador solo la pone
 cuando escribe service_role).
+
+C05-E2 (D-87): el CRM beta es de solo lectura y estas funciones ya no se pueden llamar desde la app (lo prueba
+test_c05_e2.py). Quedan guardadas para la integración, así que aquí se siguen probando: `esc` devuelve el permiso
+DENTRO de la transacción, que siempre se revierte.
 """
 from __future__ import annotations
 
@@ -58,6 +62,10 @@ VALOR_VALIDO = {
     "poblacion": "PRUEBA_POBLACION NUEVA", "abreviacion": ABR_EDN3, "sucursal": SUC2, "segmento": "MAYOREO",
     "subsegmento": MEDIANOS,
 }
+
+
+REVOCADAS = ["editar_cliente(text, jsonb, text)", "guardar_contacto(text, text, jsonb, text)", "baja_contacto(text, text, text)",
+             "marcar_cambios_enviados(uuid[])", "conciliar_cambios_crm(boolean)", "catalogos_edicion()", "puede_editar(text, text)"]
 
 
 # ---------------------------------------------------------------- utilerías locales
@@ -114,6 +122,8 @@ def _num(v):
 @pytest.fixture()
 def esc(tx):
     cn = tx
+    for f in REVOCADAS:  # solo en esta transacción (D-87)
+        cn.execute(f"grant execute on function public.{f} to authenticated")
     crear_zonas(cn)
     u = usuarios_por_rol(cn)
     u["edn2"] = crear_usuario(cn, "edn", zona=Z2, nombre="PRUEBA_SQL_edn2")
@@ -260,7 +270,6 @@ def test_edn_cambia_parque_se_ve_de_inmediato_y_queda_pendiente(esc):
     r = _editar(cn, u["edn"], C1, {"parque_vehicular": "55"}, "PRUEBA visita")
     assert r["cambios"] == 1
     assert _num(r["ficha"]["parque_vehicular"]) == 55
-    assert r["ficha"]["pendientes_crm"]["parque_vehicular"]["estado"] == "pendiente"
     assert _col(cn, C1, "parque_vehicular") == "55"
     (c,) = _cambios(cn, C1)
     assert (c["campo"], c["valor_crm"], c["valor_anterior"], c["valor_nuevo"], c["estado"], c["creado_por"], c["entidad"],
@@ -396,7 +405,7 @@ def test_abreviacion_asigna_al_edn_de_inmediato(esc):
     _editar(cn, u["comercial"], C3, {"abreviacion": ABR_EDN})
     assert como_uno(cn, u["edn"], "select count(*) from public.clientes where id_crm = %s", (C3,)) == 1
     f = _ficha(cn, u["edn"], C3)
-    assert f["edn_abreviacion"] == "PRUEBA_edn" and f["editable"]["camiones"] is True
+    assert f["edn_abreviacion"] == "PRUEBA_edn"
 
 
 # ================================================================ EDN por Abreviacion y D-25
@@ -427,7 +436,6 @@ def test_edn_ve_y_abre_sus_clientes_por_abreviacion(esc):
     assert como_uno(cn, u["edn"], "select count(*) from public.contactos_crm where cuenta = %s", (CTA[C3],)) == 0
     f = _ficha(cn, u["edn"], C2)
     assert f["id_crm"] == C2 and f["abreviacion"] == ABR_EDN and f["edn_abreviacion"] == "PRUEBA_edn"
-    assert f["editable"]["parque_vehicular"] is True and f["editable"]["abreviacion"] is False
     falla(cn, u["edn"], "select public.ficha_cliente_v2(%s, null)", (C3,), exc=RAISE, match="No tienes acceso")
     res = rpc_json(cn, u["edn"], "select public.buscar_clientes('PRUEBA_SQL_E8')")
     assert {x["id_crm"] for x in res["filas"]} == {C1, C2, C4}
@@ -451,23 +459,23 @@ def test_ficha_v2_trae_campos_de_edicion(esc):
     cn, u = esc
     _editar(cn, u["admin"], C1, {"cp": "83010"})
     f = _ficha(cn, u["puente"], C1)
-    for k in ("editable", "pendientes_crm", "cp", "poblacion", "abreviacion", "edn_abreviacion", "contactos"):
+    assert "editable" not in f and "pendientes_crm" not in f  # D-87
+    for k in ("cp", "poblacion", "abreviacion", "edn_abreviacion", "contactos"):
         assert k in f, k
-    assert f["cp"] == "83010" and f["pendientes_crm"]["cp"]["valor_crm"] == "83000"
-    assert f["editable"] == {c: c in PERMISOS["puente"] for c in CAMPOS}
+    assert f["cp"] == "83010"
     (k,) = f["contactos"]
-    assert (k["id"], k["origen"], k["pendiente_crm"]) == (K1, "crm", False)
+    assert (k["id"], k["origen"]) == (K1, "crm") and "pendiente_crm" not in k
 
 
 # ================================================================ bitácora: lectura e inmutabilidad
-def test_cambios_crm_cada_quien_ve_los_suyos_y_admin_todos(esc):
+def test_cambios_crm_solo_los_lee_admin(esc):
+    """D-87: antes cada quien veía los suyos; ahora es historia y solo la lee admin."""
     cn, u = esc
     _editar(cn, u["edn"], C1, {"camiones": "41"})
     _editar(cn, u["puente"], C1, {"cp": "83011"})
     for rol in ROLES:
         vistos = {r[0] for r in como_todos(cn, u[rol], "select campo from public.cambios_crm where id_crm = %s", (C1,))}
-        esperado = {"camiones", "cp"} if rol == "admin" else {"edn": {"camiones"}, "puente": {"cp"}}.get(rol, set())
-        assert vistos == esperado, rol
+        assert vistos == ({"camiones", "cp"} if rol == "admin" else set()), rol
 
 
 @pytest.mark.parametrize("rol", ROLES)
@@ -616,8 +624,7 @@ def test_alta_de_contacto(esc):
     assert fila == (CTA[C1], "PRUEBA Nueva Persona", "5512345678", "nueva@prueba.com", True, u["edn"])
     (c,) = _cambios(cn, C1)
     assert (c["entidad"], c["campo"], c["contacto_id"], c["comentario"]) == ("contacto", "alta", r["contacto_id"], "PRUEBA alta")
-    k = next(x for x in _ficha(cn, u["edn"], C1)["contactos"] if x["id"] == r["contacto_id"])
-    assert (k["origen"], k["pendiente_crm"], k["puesto"]) == ("beta", True, "Jefa de flota")
+    assert [k["id"] for k in _ficha(cn, u["edn"], C1)["contactos"]] == [K1]  # D-87: la ficha solo trae los del CRM
     assert como_uno(cn, u["edn"], "select count(*) from public.contactos_beta where cuenta = %s", (CTA[C1],)) == 1
 
 
@@ -646,9 +653,8 @@ def test_edicion_de_contacto_del_crm(esc):
     # El CRM no se toca; la sobrescritura vive en contactos_beta.
     assert uno(cn, "select puesto from public.contactos_crm where cont_folio = 'E8F1'") == "PRUEBA_PUESTO"
     assert uno(cn, "select puesto from public.contactos_beta where sisflota_folio = 'PRUEBA_SF_E8F1'") == "PRUEBA_Gerente"
-    (k,) = _ficha(cn, u["edn"], C1)["contactos"]
-    assert (k["id"], k["origen"], k["puesto"], k["email"], k["celular"], k["pendiente_crm"]) == \
-        (K1, "editado", "PRUEBA_Gerente", "juan@prueba.com", "5500000000", True)
+    (k,) = _ficha(cn, u["edn"], C1)["contactos"]  # D-87: la ficha muestra el contacto como viene del CRM
+    assert (k["id"], k["origen"], k["puesto"], k["email"], k["celular"]) == (K1, "crm", "PRUEBA_PUESTO", None, "5500000000")
     # Sin cambio real: sin renglón.
     assert _contacto(cn, u["edn"], C1, K1, {"puesto": "prueba_gerente"})["cambios"] == 0
     falla(cn, u["edn"], "select public.guardar_contacto(%s, %s, %s::jsonb)", (C1, K1, '{"nombre": null}'), exc=RAISE, match="nombre")
@@ -666,7 +672,7 @@ def test_baja_de_contacto_del_crm_y_beta(esc):
     cn, u = esc
     r = _baja(cn, u["edn"], C1, K1, "PRUEBA ya no trabaja ahí")
     assert r["cambios"] == 1
-    assert _ficha(cn, u["edn"], C1)["contactos"] == []
+    assert [k["id"] for k in _ficha(cn, u["edn"], C1)["contactos"]] == [K1]  # D-87: la baja de la beta ya no lo oculta
     assert uno(cn, "select activo from public.contactos_beta where sisflota_folio = 'PRUEBA_SF_E8F1'") is False
     assert uno(cn, "select count(*) from public.contactos_crm where cont_folio = 'E8F1'") == 1  # el CRM no se toca
     (c,) = _cambios(cn, C1)
@@ -741,7 +747,6 @@ def test_conciliar_archivo_trae_lo_editado_impactado(esc):
     assert (r["impactados"], r["reaplicados"], r["sustituidos"]) == (1, 0, 0)
     (c,) = _cambios(cn, C1)
     assert c["estado"] == "impactado" and c["impactado_en"] is not None
-    assert "parque_vehicular" not in _ficha(cn, u["admin"], C1)["pendientes_crm"]
 
 
 def test_conciliar_archivo_trae_valor_anterior_se_vuelve_a_aplicar(esc):
@@ -849,7 +854,7 @@ def test_conciliar_contacto_editado_impactado_y_sustituido(esc):
     # Ya no difiere del CRM y no tiene cambios abiertos: la sobrescritura se quita y la ficha muestra el CRM.
     assert uno(cn, "select count(*) from public.contactos_beta where sisflota_folio = 'PRUEBA_SF_E8F1'") == 0
     (k,) = _ficha(cn, u["edn"], C1)["contactos"]
-    assert (k["origen"], k["email"], k["pendiente_crm"]) == ("crm", "otro@prueba.com", False)
+    assert (k["origen"], k["email"]) == ("crm", "otro@prueba.com")
 
 
 def test_conciliar_alta_de_contacto_impactada(esc):
@@ -877,12 +882,12 @@ def test_cargado_en_lo_pone_el_servidor_solo_para_service_role(esc):
     assert uno(cn, "select cargado_en = now() from public.clientes where id_crm = %s", (C1,)) is True
 
 
-def test_cargador_ya_no_manda_cargado_en_y_concilia_antes_de_recalcular():
+def test_cargador_no_manda_cargado_en_ni_concilia():
     txt = (RAIZ / "scripts" / "cargar_datos.py").read_text(encoding="utf-8")
     assert '"cargado_en":' not in txt
     assert 'upsert_en="id_crm"' in txt
-    i, j = txt.index('"conciliar_cambios_crm"'), txt.index('"recalcular_zonas_sin_ventas"')
-    assert i < j < txt.index('"recalcular_potencial"')
+    assert "conciliar_cambios_crm" not in txt  # D-87: ya no hay ediciones que conciliar
+    assert txt.index('"recalcular_zonas_sin_ventas"') < txt.index('"recalcular_potencial"')
 
 
 # ================================================================ migración de solicitudes → cambios_crm

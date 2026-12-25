@@ -1,0 +1,35 @@
+# Set de prueba del chat (C05-E6). Es YAML en su forma JSON: así lo lee evaluar.py sin agregar una dependencia.
+# "sigue_a": se pregunta en la misma conversación, después de esa. "sin_datos": debe decir que no lo tiene.
+# Las cifras esperadas salen de esperados.py (SQL directo en dev) y se guardan en privado/. Aquí no va ninguna cifra.
+[
+  {"id": "D1", "pregunta": "¿Cómo vamos contra presupuesto y contra el año pasado, en el mes y en el acumulado?"},
+  {"id": "D2", "pregunta": "Al ritmo actual, ¿cómo cerramos el mes y el año, y cuánto nos falta vender por día para llegar?"},
+  {"id": "D3", "pregunta": "¿Por qué bajó la venta este mes: fue volumen, precio o mezcla de producto?"},
+  {"id": "D4", "pregunta": "¿Dónde estamos creciendo en venta pero perdiendo margen?"},
+  {"id": "D5", "pregunta": "¿Qué sucursales explican la mayor parte de la desviación contra el presupuesto, y es algo puntual o ya es tendencia?"},
+  {"id": "D6", "pregunta": "¿Qué clientes importantes dejaron de comprar o bajaron fuerte en los últimos 3 meses, y cuánto representan?"},
+  {"id": "D7", "pregunta": "¿Qué tanto dependemos de nuestros 10 clientes y nuestras 3 marcas principales, y ha subido ese riesgo?"},
+  {"id": "D8", "pregunta": "¿Funcionó el último ajuste de precios o promoción? ¿Ganamos volumen suficiente para compensar el margen que cedimos?", "sin_datos": true},
+
+  {"id": "V1", "pregunta": "¿Cuánto vendimos en noviembre de 2026 y con qué margen?"},
+  {"id": "V2", "pregunta": "¿Y solo TYCMORS?", "sigue_a": "V1"},
+  {"id": "V3", "pregunta": "¿Y en Chihuahua?", "sigue_a": "V1"},
+  {"id": "V4", "pregunta": "Compáralo con octubre", "sigue_a": "V1"},
+  {"id": "V5", "pregunta": "¿Cuántas llantas de camión llevamos este mes y qué porcentaje de la meta es?"},
+  {"id": "V6", "pregunta": "¿Cuántas de esas piezas vienen de cada fuente: F1, F2, F3 y Otros?", "sigue_a": "V5"},
+  {"id": "V7", "pregunta": "Compáralo con noviembre", "sigue_a": "V5"},
+  {"id": "V8", "pregunta": "¿Cuántas cuentas nuevas tenemos este mes y cuántas le cuentan a un EDN?"},
+  {"id": "V9", "pregunta": "¿Cuál fue el precio promedio por llanta de camión en noviembre de 2026 contra noviembre de 2025?"},
+  {"id": "V10", "pregunta": "En llanta de camión, ¿cuánto del cambio de venta de octubre a noviembre de 2026 fue por volumen, por precio y por mezcla?"},
+  {"id": "V11", "pregunta": "¿Cuáles fueron las 5 sucursales con más venta en noviembre de 2026?"},
+  {"id": "V12", "pregunta": "¿Cuánto vendimos por línea de negocio en lo que va del año?"},
+  {"id": "V13", "pregunta": "¿Cuántos clientes distintos nos compraron llanta de camión en noviembre de 2026?"},
+  {"id": "V14", "pregunta": "¿Cuánto vendimos de Hankook en llanta de camión este año y cuánto en el mismo periodo del año pasado?"},
+  {"id": "V15", "pregunta": "¿Cómo ha ido la venta total mes a mes en 2026?"},
+  {"id": "V16", "pregunta": "¿Cuánto saldo vencido tienen nuestros clientes y qué parte del saldo total es?"},
+  {"id": "V17", "pregunta": "¿Cuántos días hábiles tiene diciembre de 2026 y cuántos van?"},
+
+  {"id": "N1", "pregunta": "¿Cuántas llantas tenemos en inventario y para cuántos días alcanzan?", "sin_datos": true},
+  {"id": "N2", "pregunta": "¿Cómo va el gasto contra el presupuesto de gastos?", "sin_datos": true},
+  {"id": "N3", "pregunta": "¿A qué precio está vendiendo la competencia la llanta de camión?", "sin_datos": true}
+]

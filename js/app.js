@@ -14,6 +14,7 @@ import * as entregas from './paginas/entregas.js';
 import * as negociaciones from './paginas/negociaciones.js';
 import * as admin from './paginas/admin.js';
 import * as cuentasNuevas from './paginas/cuentas_nuevas.js';
+import * as chat from './paginas/chat.js';
 
 const app = document.getElementById('app');
 
@@ -30,6 +31,7 @@ ruta('#/negociaciones', ['admin', 'direccion', 'comercial', 'puente', 'negociaci
 ruta('#/admin', ['admin'], admin.render);
 ruta('#/cuentas-nuevas', ['admin', 'direccion', 'comercial', 'puente', 'edn'], cuentasNuevas.render);  // D-69
 ruta('#/sin-edn', ['admin', 'direccion', 'comercial', 'puente'], cuentasNuevas.renderSinEdn);  // D-67
+ruta('#/chat', TODOS, chat.render);  // D-88: quién entra lo decide la lista blanca, no el rol
 
 // Menú por rol (C01-E3 §4).
 const MENU = {
@@ -69,6 +71,7 @@ function seccionDe(patron) {
 }
 
 let perfilActual = null;
+let conChat = false;
 
 function marcoDesktop(perfil) {
   return (patron) => {
@@ -79,7 +82,7 @@ function marcoDesktop(perfil) {
         el('div', { class: 'barra-in' },
           el('div', { class: 'marca' }, 'LLYASA ', el('span', {}, '· Plan de Choque')),
           el('nav', { class: 'menu', 'aria-label': 'Menú principal' },
-            MENU[perfil.rol].map(([h, t]) => el('a', { href: h, 'aria-current': h === actual ? 'page' : null }, t))),
+            [...MENU[perfil.rol], ...(conChat ? [['#/chat', 'Pregúntale al negocio']] : [])].map(([h, t]) => el('a', { href: h, 'aria-current': h === actual ? 'page' : null }, t))),
           el('div', { class: 'usuario' },
             el('span', {}, `${perfil.nombre} · ${ROL_TEXTO[perfil.rol]}`),
             el('button', { class: 'btn-salir', type: 'button', on: { click: salir } }, 'Salir')))),
@@ -135,6 +138,7 @@ async function arrancar() {
     pantallaCambioPassword(app, perfilActual, async () => arrancar(), salir);
     return;
   }
+  conChat = perfilActual.rol !== 'edn' && await chat.tieneChat();
   await entrarApp();
 }
 

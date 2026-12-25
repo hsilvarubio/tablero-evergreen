@@ -5,7 +5,7 @@ import pytest
 
 from test_c02_e6 import iniciar, lote
 from test_c03_e2 import A, M, _ficha, _inter, _mes, _venta
-from test_c04_e2 import FUNCIONES, HOY, _cargar, _cli, _editado, u  # noqa: F401
+from test_c04_e2 import FUNCIONES, HOY, _cargar, _cli, _conciliar, _editado, u  # noqa: F401
 from utilerias_sql import db  # noqa: F401
 from utilerias_sql import INSUF, SUC2, Z2, como_uno, crear_cliente, crear_usuario, crear_venta, falla, rpc_json, uno
 
@@ -64,9 +64,8 @@ def test_repetir_cada_paso_no_cambia_nada(tx, u):
     assert [como_uno(tx, adm, CONFIRMAR, (c,)) for _ in range(2)] == [0, 0]
     assert _renglones(tx, c) == 2
     primera, segunda = (rpc_json(tx, adm, CONCILIAR, (c,)) for _ in range(2))
-    assert primera["reaplicados"] == 1
-    assert [segunda[k] for k in ("reaplicados", "impactados", "sustituidos", "ausentes_marcados")] == [0, 0, 0, 0]
-    assert (_cp(tx), _estado(tx)) == ("83111", "pendiente")
+    assert primera["por_recalcular"] == segunda["por_recalcular"] and segunda["ausentes_marcados"] == 0
+    assert (_cp(tx), _estado(tx)) == ("83000", "pendiente")  # D-87: manda el archivo y la historia no se toca
     while como_uno(tx, adm, RECALCULAR, (c,)):
         pass
     assert como_uno(tx, adm, RECALCULAR, (c,)) == 0
@@ -76,38 +75,13 @@ def test_repetir_cada_paso_no_cambia_nada(tx, u):
 
 @pytest.mark.parametrize("cierre", ["carga_cerrar_clientes", "carga_cerrar"])
 def test_no_cierra_sin_conciliar(tx, u, cierre):
-    """Confirmada y recalculada pero sin conciliar: cerrar dejaría lo editado pisado por el archivo y sin marcar ausentes."""
+    """Confirmada y recalculada pero sin conciliar: cerrar dejaría sin marcar a los ausentes y sin zona a los nuevos."""
     adm = u["admin"]
-    _editado(tx, adm, "A", "83000", "83111")
     c = _nueva(tx, adm, [_cli("A", cp="83000")])
     assert como_uno(tx, adm, CONFIRMAR, (c,)) == 0
     while como_uno(tx, adm, RECALCULAR, (c,)):
         pass
-    assert _cp(tx) == "83000"                               # lo editado está pisado hasta conciliar
     falla(tx, adm, f"select public.{cierre}(%s)", (c,), match="CRM:")
-
-
-def test_edicion_hecha_mientras_se_guarda_su_lote(tx, u):
-    """La edición empieza después de que arrancó la confirmación (creado_en > now() de esa llamada), pero se guarda antes de
-    que escriba su renglón. Se simula en una sola transacción: clock_timestamp() es posterior a su now()."""
-    adm = u["admin"]
-    c = _nueva(tx, adm, [_cli("A", cp="83000")])
-    crear_cliente(tx, "PRUEBA_SQL_A", CTA + "A")
-    tx.execute("update public.clientes set cp = '83111' where id_crm = 'PRUEBA_SQL_A'")
-    tx.execute("insert into public.cambios_crm (id_crm, cuenta, entidad, campo, valor_crm, valor_anterior, valor_nuevo, creado_por, creado_en) "
-               "values ('PRUEBA_SQL_A', %s, 'cliente', 'cp', '83000', '83000', '83111', %s, clock_timestamp())", (CTA + "A", adm))
-    como_uno(tx, adm, CONFIRMAR, (c,))
-    como_uno(tx, adm, CONCILIAR, (c,))
-    assert (_cp(tx), _estado(tx)) == ("83111", "pendiente")
-
-
-def test_cortada_antes_de_conciliar_la_siguiente_recupera_lo_editado(tx, u):
-    adm = u["admin"]
-    _editado(tx, adm, "A", "83000", "83111")
-    c = _nueva(tx, adm, [_cli("A", cp="83000")])
-    como_uno(tx, adm, CONFIRMAR, (c,))
-    _cargar(tx, adm, [_cli("A", cp="83000")])
-    assert (_cp(tx), _estado(tx)) == ("83111", "pendiente")
 
 
 def test_cortada_entre_conciliar_y_recalcular_la_termina_otro_admin(tx, u):
@@ -168,7 +142,9 @@ def test_parque_no_numerico_no_escribe_nada(tx, u):
 
 # ---------------------------------------------------------------- _x000D_ en CP y contactos, carga completa
 def test_contacto_y_cp_con_retorno_de_carro(tx, u):
+    """Conciliación guardada para la integración (D-87): se da el permiso y se llama aparte, solo en esta transacción."""
     adm = u["admin"]
+    tx.execute("grant execute on function public.guardar_contacto(text, text, jsonb, text) to authenticated")
     _editado(tx, adm, "A", "83000_x000D_", "83111")
     for f, tel in (("1", "6621234567_x000D_"), ("2", "6627654321_x000D_"), ("3", "6620000000_x000D_")):
         tx.execute("insert into public.contactos_crm (sisflota_folio, cont_folio, cuenta, contacto, puesto, telefono) "
@@ -178,12 +154,14 @@ def test_contacto_y_cp_con_retorno_de_carro(tx, u):
     # El CRM llega limpio: 1 trae el valor viejo, 2 ya el editado (sucio), 3 otro distinto.
     tx.execute("update public.contactos_crm set puesto = 'COMPRAS SUR', telefono = case cont_folio when '1' then '662 123 4567' "
                "when '2' then '6629999999_x000D_' else '6625555555' end where sisflota_folio = 'PRUEBASF'")
-    res, con, *_ = _cargar(tx, adm, [_cli("A", cp="83000")])
+    _cargar(tx, adm, [_cli("A", cp="83000")])
+    assert _cp(tx) == "83000"
+    con = _conciliar(tx)
     est = dict(tx.execute("select contacto_id, estado from public.cambios_crm where id_crm = 'PRUEBA_SQL_A' and entidad = 'contacto'").fetchall())
     assert est == {"crm:PRUEBASF:1": "pendiente", "crm:PRUEBASF:2": "impactado", "crm:PRUEBASF:3": "sustituido"}
     tel = dict(tx.execute("select id, telefono from public._contactos_cliente(%s)", (CTA + "A",)).fetchall())
-    assert tel == {"crm:PRUEBASF:1": "6629999999", "crm:PRUEBASF:2": "6629999999_x000D_", "crm:PRUEBASF:3": "6625555555"}
-    assert _cp(tx) == "83111" and con["reaplicados"] == res["conciliacion"]["reaplicados"] >= 1
+    assert tel == {"crm:PRUEBASF:1": "662 123 4567", "crm:PRUEBASF:2": "6629999999_x000D_", "crm:PRUEBASF:3": "6625555555"}  # del CRM
+    assert _cp(tx) == "83111" and con["reaplicados"] >= 1
     assert uno(tx, "select estado from public.cambios_crm where id_crm = 'PRUEBA_SQL_A' and campo = 'cp'") == "pendiente"
 
 

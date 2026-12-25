@@ -146,7 +146,7 @@ def test_ficha_prospecto_edn_su_zona(esc):
 
 # ---------------------------------------------------------------- solicitudes de corrección (D-19 → D-73)
 # C03-E8 retiró el flujo: ya nadie crea ni atiende solicitudes; la tabla queda como historia, de solo lectura para
-# admin. La edición y su bitácora (cambios_crm) se prueban en test_c03_e8.py.
+# admin. La edición y su bitácora (cambios_crm) se retiraron en C05-E2 (test_c05_e2.py).
 INSERTAR_SOL = ("insert into public.solicitudes_correccion (id_crm, campo, valor_actual, valor_propuesto, comentario) "
                 "values ('PRUEBA_C1', 'rfc', 'PRU0001', %s, 'PRUEBA comentario') returning id")
 
@@ -217,14 +217,14 @@ def test_d33_interaccion_con_cliente_de_otra_zona_no_abre_su_ficha(esc):
     assert ctx["ultimo"] is None and "id" not in (ctx["expediente"] or {})
 
 
-def test_d33_prospecto_creado_en_otra_zona_no_abre_su_ficha(esc):
-    """D-33: el EDN de Z1 da de alta una empresa en una ciudad de Z2; queda en Z2 y A ya no la ve."""
+def test_d33_interaccion_con_prospecto_de_otra_zona_no_abre_su_ficha(esc):
+    """D-33: el EDN de Z1 registra con un prospecto de Z2; queda en Z2 y A no lo ve. (El alta se quitó en D-87.)"""
     import json
     cn, u = esc
-    p = {"nueva": {"nombre": "PRUEBA_Nueva Z2", "ciudad": CIUDAD2, "subsegmento": "GRANDES TRANSPORTISTAS"},
-         "tipo": "llamada", "resultado": "sin_interes_por_ahora", "nota": "PRUEBA"}
-    rpc_json(cn, u["edn"], "select public.registrar_interaccion(%s::jsonb)", (json.dumps(p),))
-    pid, zona = cn.execute("select id, zona from public.prospectos where empresa = 'PRUEBA_Nueva Z2'").fetchone()
-    assert zona == Z2
+    pid = uno(cn, "insert into public.prospectos (empresa, ciudad, subsegmento_estimado, origen, tipo, zona) "
+                  "values ('PRUEBA_Otra Z2', %s, 'GRANDES TRANSPORTISTAS', 'evergreen', 'Prospecto', %s) returning id", (CIUDAD2, Z2))
+    p = {"prospecto_id": str(pid), "tipo": "llamada", "resultado": "sin_interes_por_ahora", "nota": "PRUEBA"}
+    r = rpc_json(cn, u["edn"], "select public.registrar_interaccion(%s::jsonb)", (json.dumps(p),))
+    assert uno(cn, "select zona from public.cuentas where id = %s", (r["cuenta_id"],)) == Z2
     falla(cn, u["edn"], "select public.ficha_cliente(null, %s)", (pid,), exc=RAISE, match="No tienes acceso")
     assert como_filas(cn, u["edn"], "select 1 from public.prospectos where id = %s", (pid,)) == 0

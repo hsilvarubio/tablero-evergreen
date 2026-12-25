@@ -31,6 +31,7 @@ declare
   v_def text := pg_get_functiondef('public._cuentas_nuevas_mes(int,int)'::regprocedure);
   c_busca constant text := $a$when c.edn is null then 'Sin EDN asignado (Abreviacion '$a$;
 begin
+  if to_regprocedure('public._cuentas_nuevas_mes_vivo(int,int)') is not null then return; end if;  -- desde 0031 el motivo vive ahí
   if position('abreviaciones_inactivas' in v_def) = 0 then
     if position(c_busca in v_def) = 0 then raise exception 'CRM: no se encontró el motivo en _cuentas_nuevas_mes'; end if;
     execute replace(v_def, c_busca,

@@ -468,15 +468,14 @@ class Carga:
                 "saldo_vigente": numero(f.get("suma_de_saldovig")), "saldo_vencido": numero(f.get("suma_de_saldo_venc")),
                 "saldo_total": numero(f.get("suma_de_saldotot")),
             })
-        # T-31: upsert sin borrar. clientes.cargado_en la pone el servidor (disparador de 0022) para la conciliación. Los clientes que ya no vienen se quedan (E5) y nunca hay un momento con la tabla
-        # vacía; la conciliación de los pasos finales vuelve a aplicar las ediciones pendientes (D-75).
+        # T-31: upsert sin borrar. clientes.cargado_en la pone el servidor (disparador de 0022). Los clientes que ya no vienen se quedan (E5) y nunca hay un momento con la tabla vacía. Manda lo que trae el archivo (D-87).
         self.rest.insertar("clientes", filas, upsert_en="id_crm")
         if dup:
             print(f"  AVISO clientes: {dup} ID repetidos ignorados")
         self.bitacora("clientes", archivo.name, len(filas))
         # C04-E2: los que ya no vienen se quedan, marcados ("No viene en el CRM del ...").
         if filas and not isinstance(self.rest, SinBase):
-            # Si falla se avisa y se sigue: la conciliación de los pasos finales tiene que correr (D-75).
+            # Si falla se avisa y se sigue: los pasos finales tienen que correr.
             try:
                 n = self.rest.rpc("marcar_ausentes_crm", {"p_id_crm": filas[0]["id_crm"]}, espera=ESPERA_RECALCULO)
                 print("  AVISO clientes: más del 5% de los vigentes no viene en el archivo; parece parcial y no se marcó a nadie"
@@ -507,6 +506,27 @@ class Carga:
         self.bitacora("contactos_crm", archivo.name, len(filas))
         return filas
 
+    def sin_confirmar(self, meses: list[tuple[int, int]]) -> set[tuple[int, int]]:
+        """D-86: avisa de los meses cerrados y pide confirmar. Devuelve los que no se confirmaron: se omiten y la carga sigue,
+        para que los recálculos del final siempre corran."""
+        if isinstance(self.rest, SinBase):
+            return set()
+        omitir = set()
+        cerrados = {(x["anio"], x["mes"]) for x in self.rest._r("GET", "cierres_mes?select=anio,mes&estado=eq.cerrado").json()}
+        for a, m in meses:
+            if (a, m) not in cerrados:
+                continue
+            frase = f"CARGAR {a}-{m:02d}"
+            print(f"  AVISO: {a}-{m:02d}: el mes está cerrado; la foto no cambia hasta reabrirlo.")
+            try:
+                escrito = input(f"  Escribe {frase} para cargarlo de todos modos: ").strip()
+            except EOFError:
+                escrito = ""
+            if escrito != frase:
+                print(f"  OMITIDO: no se tocaron las ventas de {a}-{m:02d}.")
+                omitir.add((a, m))
+        return omitir
+
     # --- ventas (reemplaza los meses de cada archivo) ---
     def ventas(self, archivos: list[Path], solo_mes: tuple[int, int] | None = None):
         t0 = time.time()
@@ -526,6 +546,12 @@ class Carga:
                 if am in vistos:
                     print(f"  AVISO {archivo.name} trae {am[0]}-{am[1]:02d}, que ya venía en {vistos[am]}: queda el último archivo")
                 vistos[am] = archivo.name
+            omitir = self.sin_confirmar(meses)
+            if omitir:
+                filas = [x for x in filas if (x["anio"], x["mes"]) not in omitir]
+                meses = [am for am in meses if am not in omitir]
+                if not filas:
+                    continue
             for a, m in meses:
                 self.rest.borrar("ventas", f"anio=eq.{a}&mes=eq.{m}")
             todas = [x for x in todas if (x["anio"], x["mes"]) not in set(meses)]
@@ -677,7 +703,7 @@ def controles(c: Carga, clientes, ventas, productos, prospectos, en_seco=False):
             for f in filas:
                 suma = f["F1"] + f["F2"] + f["F3"] + f["OTROS"]
                 print(f"  {f['anio']}-{f['mes']:02d}: total {f['total']:,.0f} · F1 {f['F1']:,.0f} · F2 {f['F2']:,.0f} · "
-                      f"F3 {f['F3']:,.0f} · Otros {f['OTROS']:,.0f}" + ("" if abs(suma - f["total"]) < 0.01 else "  AVISO no cuadra"))
+                      f"F3 {f['F3']:,.0f} · Otros {f['OTROS']:,.0f}" + (" · mes cerrado" if f.get("cerrado") else "") + ("" if abs(suma - f["total"]) < 0.01 else "  AVISO no cuadra"))
         except RuntimeError as e:
             print(f"  (controles por fuente no disponibles: {str(e)[:120]})")
     if prospectos and not en_seco:
@@ -762,13 +788,7 @@ def recalculos(c, congelar: bool = True) -> None:
         print(f"{time.perf_counter() - t0:.1f} s" + (f" · {r}" if r not in (None, "") and not isinstance(r, dict) else ""), flush=True)
         return r
 
-    # D-75/D-80: primero la conciliación de los cambios editados en el CRM beta (idempotente).
-    r = paso("Conciliando cambios por impactar en CRM", "conciliar_cambios_crm")
-    if isinstance(r, dict):
-        print(f"  impactados {r.get('impactados', 0)} · vueltos a aplicar {r.get('reaplicados', 0)} · "
-              f"sustituidos por el CRM {r.get('sustituidos', 0)} · siguen abiertos en TI {r.get('abiertos', 0)}")
-        for s in (r.get("sustituidos_lista") or [])[:50]:
-            print(f"  SUSTITUIDO (D-80) No. CRM {s.get('id_crm')} · {s.get('campo')}: editado {s.get('editado')!r} → archivo {s.get('archivo')!r}")
+    # D-87: ya no hay ediciones en el CRM beta que conciliar; manda lo que trae el archivo.
     paso("Zonas de clientes, histórico, prospectos y cuentas", "recalcular_zonas_sin_ventas")
     try:
         meses = _meses_de_ventas(c.rest)

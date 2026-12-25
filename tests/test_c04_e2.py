@@ -1,4 +1,5 @@
-"""C04-E2 — cargar Clientes (CRM) desde Admin (0028): solo admin, upsert sin borrar, conciliación y marca de ausentes.
+"""C04-E2 — cargar Clientes (CRM) desde Admin (0028): solo admin, upsert sin borrar y marca de ausentes.
+Desde C05-E2 (0030, D-87) ya no concilia: manda lo que trae el archivo.
 
 Datos sintéticos dentro de `tx`, que siempre se revierte. El ensayo de tamaño real usa los clientes ya cargados en dev.
 """
@@ -149,7 +150,8 @@ def test_retorno_de_carro_de_excel_no_sustituye_lo_editado(tx, u):
 
     assert texto("Calle 1_x000D_\nCentro") == texto("Calle 1\r\nCentro") == "Calle 1 Centro" and texto("_x000D_") is None
     _editado(tx, u["admin"], "A", "Calle 1_x000D_ Centro", "Calle 9", campo="direccion")
-    _, con, *_ = _cargar(tx, u["admin"], [_cli("A", direccion="Calle 1 Centro")])
+    _cargar(tx, u["admin"], [_cli("A", direccion="Calle 1 Centro")])
+    con = _conciliar(tx)
     assert (con["reaplicados"], con["sustituidos"]) == (1, 0)
     for campo, sucio, limpio in (("telefono", "662 123 4567_x000D_", "6621234567"), ("celular", "6621234567_x000D_", "6621234567"),
                                  ("email", "a@b.mx_x000D_", "A@b.mx"), ("cp", "83000_x000D_", "83000.0"),
@@ -173,18 +175,23 @@ def _editado(cn, uid, i, crm, nuevo, campo="cp"):
                (f"PRUEBA_SQL_{i}", f"PRUEBA_SQL_CTA_{i}", campo, crm, crm, nuevo, uid))
 
 
-def test_lo_editado_se_conserva_impacta_o_se_sustituye(tx, u):
+def _conciliar(cn):
+    """La función se conserva para la integración; ya no la llama la carga (D-87). Aquí, como postgres."""
+    r = uno(cn, "select public.conciliar_cambios_crm(false)")
+    return json.loads(r) if isinstance(r, str) else r
+
+
+def test_manda_el_archivo_sobre_lo_editado_antes(tx, u):
+    """D-87: traiga el valor viejo, el nuevo u otro, queda el del archivo; la historia de cambios no se toca."""
     adm = u["admin"]
-    abiertos = uno(tx, "select count(*) from public.cambios_crm where estado in ('pendiente', 'enviado')")
     for i in ("A", "B", "C"):
         _editado(tx, adm, i, "83000", "83111")
-    # A: el archivo trae el viejo; B: ya trae el nuevo; C: trae otro.
     res, con, *_ = _cargar(tx, adm, [_cli("A", cp="83000"), _cli("B", cp="83111"), _cli("C", cp="99999")])
-    for r in (res["conciliacion"], con):
-        assert (r["reaplicados"], r["impactados"], r["sustituidos"]) == (1, 1, 1) and r["abiertos"] == abiertos + 1
+    assert "conciliacion" not in res and not {"reaplicados", "impactados", "sustituidos"} & set(con)
     cp = dict(tx.execute("select id_crm, cp from public.clientes where id_crm like 'PRUEBA\\_SQL\\__'").fetchall())
-    assert cp == {"PRUEBA_SQL_A": "83111", "PRUEBA_SQL_B": "83111", "PRUEBA_SQL_C": "99999"}
-    assert uno(tx, "select estado from public.cambios_crm where id_crm = 'PRUEBA_SQL_A'") == "pendiente"
+    assert cp == {"PRUEBA_SQL_A": "83000", "PRUEBA_SQL_B": "83111", "PRUEBA_SQL_C": "99999"}
+    assert tx.execute("select count(*), count(*) filter (where estado = 'pendiente') from public.cambios_crm "
+                      "where id_crm like 'PRUEBA\\_SQL\\__'").fetchone() == (3, 3)
 
 
 def test_el_resumen_no_escribe(tx, u):
@@ -194,7 +201,7 @@ def test_el_resumen_no_escribe(tx, u):
     c = iniciar(tx, u["admin"], "clientes", "PRUEBA.xlsx", uno(tx, HOY))
     lote(tx, u["admin"], c, [_cli("A", SUC2, cp="99999"), _cli("Z")])
     r = rpc_json(tx, u["admin"], "select public.carga_resumen_clientes(%s)", (c,))
-    assert r["conciliacion"]["sustituidos"] == 1 and r["cambios"]["sucursal"] == 1
+    assert "conciliacion" not in r and r["cambios"]["sucursal"] == 1
     assert uno(tx, foto) == antes
     assert uno(tx, "select estado from public.cambios_crm where id_crm = 'PRUEBA_SQL_A'") == "pendiente"
 

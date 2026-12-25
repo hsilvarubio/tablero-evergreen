@@ -166,7 +166,9 @@ def test_ficha_muestra_parque_como_unidades(tx):
 
 
 def test_editar_parque_recalcula_potencial(tx):
+    """La función queda guardada para la integración (D-87); el permiso se da solo en esta transacción."""
     cn = tx
+    cn.execute("grant execute on function public.editar_cliente(text, jsonb, text) to authenticated")
     crear_zonas(cn)
     u = usuarios_por_rol(cn)
     crear_cliente(cn, "PRUEBA_SQL_E4E", "PRUEBA_SQL_C4E", camiones=7)

@@ -212,14 +212,20 @@ export function seccionCargas(recargar) {
   function mostrarResumen(id, r, descartadas) {
     const confirmar = el('button', { type: 'button', class: 'btn btn-primario', on: { click: () => confirmarCarga(id, r, confirmar) } }, 'Confirmar carga');
     const cancelar = el('button', { type: 'button', class: 'btn', on: { click: async () => { await sb.rpc('carga_cancelar', { p_carga: id }); montar(salida, el('p', { class: 'sub' }, 'Carga cancelada.')); } } }, 'Cancelar');
+    // D-86: un mes cerrado se puede recargar, pero solo si el admin lo confirma.
+    const cerrados = (r.meses || []).filter((m) => m.cerrado);
+    const acepta = el('input', { id: 'carga-cerrado', type: 'checkbox', style: { width: 'auto' }, on: { change: () => { confirmar.disabled = !acepta.checked; } } });
+    confirmar.disabled = cerrados.length > 0;
     montar(salida, el('section', { class: 'tarjeta gris', id: 'resumen-carga' },
       el('h3', {}, `Resumen de ${r.archivo}`),
+      cerrados.length ? el('div', { class: 'aviso ambar' },
+        `${cerrados.map((m) => `${mesCorto(m.mes)} ${m.anio}`).join(', ')}: el mes está cerrado. Se guardan las ventas, pero la foto no cambia hasta reabrirlo.`,
+        el('label', { for: 'carga-cerrado', style: { flexDirection: 'row', alignItems: 'center', gap: '8px', minHeight: '44px' } }, acepta, 'Cargar de todos modos')) : null,
       el('div', { class: 'peq' }, `${num(r.renglones)} renglones${descartadas ? ` · ${num(descartadas)} descartados (sin cliente o fecha, Total, Filtros)` : ''} · clientes sin ficha en el CRM: ${num(r.clientes_sin_ficha)}`),
       r.tipo === 'ventas' ? tabla(
-        [{ titulo: 'Mes' }, { titulo: 'Renglones', der: true }, { titulo: 'Al', der: true }, { titulo: 'Llanta Camión', der: true }, { titulo: 'Pilar 1', der: true }, { titulo: 'Efecto' }],
-        r.meses.map((m) => el('tr', {}, el('th', { scope: 'row' }, `${mesCorto(m.mes)} ${m.anio}`), el('td', { class: 'der' }, num(m.renglones)),
-          el('td', { class: 'der' }, fecha(m.al)), el('td', { class: 'der' }, num(m.piezas_lc)), el('td', { class: 'der' }, num(m.piezas_pilar)),
-          el('td', {}, m.ya_cargado ? 'reemplaza lo cargado' : 'nuevo'))))
+        [{ titulo: 'Mes' }, { titulo: 'Renglones', der: true }, { titulo: 'Al', der: true }, { titulo: 'Llanta Camión', der: true }, { titulo: 'Pilar 1', der: true }],
+        r.meses.map((m) => el('tr', {}, el('th', { scope: 'row' }, `${mesCorto(m.mes)} ${m.anio}`, el('span', { class: 'peq', style: { display: 'block', fontWeight: '400' } }, m.ya_cargado ? 'reemplaza lo cargado' : 'nuevo')), el('td', { class: 'der' }, num(m.renglones)),
+          el('td', { class: 'der' }, fecha(m.al)), el('td', { class: 'der' }, num(m.piezas_lc)), el('td', { class: 'der' }, num(m.piezas_pilar)))))
         : el('div', { class: 'peq' }, `Lista del ${r.fecha_lista}`),
       el('div', { class: 'fila' }, confirmar, cancelar)));
   }
@@ -227,7 +233,6 @@ export function seccionCargas(recargar) {
   function mostrarResumenClientes(id, r, repetidos) {
     const confirmar = el('button', { type: 'button', class: 'btn btn-primario', on: { click: () => confirmarClientes(id, r, confirmar) } }, 'Confirmar carga');
     const cancelar = el('button', { type: 'button', class: 'btn', on: { click: async () => { await sb.rpc('carga_cancelar', { p_carga: id }); montar(salida, el('p', { class: 'sub' }, 'Carga cancelada.')); } } }, 'Cancelar');
-    const c = r.conciliacion || {};
     const dato = (t, n) => el('tr', {}, el('th', { scope: 'row' }, t), el('td', { class: 'der' }, num(n)));
     const pocos = r.ya_no_vienen > 0.05 * r.vigentes;
     // Un archivo parcial marcaría como ausentes a clientes vigentes: hay que decir que está completo.
@@ -244,11 +249,6 @@ export function seccionCargas(recargar) {
         dato('Cambian de segmento', r.cambios.segmento), dato('Cambian de subsegmento', r.cambios.subsegmento),
         dato('Cambian de sucursal', r.cambios.sucursal), dato('Cambian de Abreviacion', r.cambios.abreviacion),
         dato('Cambian de parque vehicular', r.cambios.parque_vehicular), dato('Cuentas base afectadas', r.base_afectadas)].filter(Boolean)),
-      tabla([{ titulo: 'Lo editado en el CRM beta' }, { titulo: 'Cuántos', der: true }], [
-        dato('El CRM ya lo trae (impactados)', c.impactados), dato('El CRM lo trae viejo: se conserva lo editado', c.reaplicados),
-        dato('El CRM trae otro valor: gana el CRM (sustituidos)', c.sustituidos), dato('Siguen pendientes en TI', c.abiertos)]),
-      (c.sustituidos_lista || []).length ? el('details', {}, el('summary', {}, 'Ver sustituidos por el CRM'),
-        c.sustituidos_lista.slice(0, 50).map((s) => el('div', { class: 'peq' }, `No. CRM ${s.id_crm} · ${s.campo}: ${s.editado ?? 'vacío'} → ${s.archivo ?? 'vacío'}`))) : null,
       el('div', { class: 'fila' }, confirmar, cancelar)));
   }
 
@@ -267,7 +267,7 @@ export function seccionCargas(recargar) {
         avance.textContent = `Guardando clientes: faltan ${num(faltan)}…`;
         faltan = await rpc('carga_confirmar_clientes');
       }
-      avance.textContent = 'Revisando lo editado en el CRM beta…';
+      avance.textContent = 'Marcando los que ya no vienen…';
       const con = await rpc('carga_conciliar_clientes');
       faltan = con.por_recalcular;
       while (faltan > 0) {
@@ -276,7 +276,7 @@ export function seccionCargas(recargar) {
       }
       avance.textContent = 'Cerrando la carga…';
       const c = await rpc('carga_cerrar_clientes');
-      montar(salida, mensajeExito(`CRM cargado: ${num(c.renglones)} clientes · ${num(con.ausentes_marcados)} marcados porque ya no vienen · ${num(con.reaplicados)} valores editados se conservan.`),
+      montar(salida, mensajeExito(`CRM cargado: ${num(c.renglones)} clientes · ${num(con.ausentes_marcados)} marcados porque ya no vienen.`),
         el('button', { type: 'button', class: 'btn', on: { click: recargar } }, 'Actualizar la lista de cargas'));
     } catch (e) {
       console.error(e);
@@ -298,7 +298,7 @@ export function seccionCargas(recargar) {
       }
       for (const m of r.meses) {
         avance.textContent = `Guardando ${mesCorto(m.mes)} ${m.anio}…`;
-        const x = await sb.rpc('carga_confirmar_mes', { p_carga: id, p_anio: m.anio, p_mes: m.mes });
+        const x = await sb.rpc('carga_confirmar_mes', { p_carga: id, p_anio: m.anio, p_mes: m.mes, ...(m.cerrado ? { p_aceptar_cerrado: true } : {}) });
         if (x.error) throw x.error;
       }
       avance.textContent = 'Cerrando la carga…';
@@ -321,7 +321,7 @@ export function seccionCargas(recargar) {
         tabla([{ titulo: 'Mes' }, { titulo: 'Total', der: true }, { titulo: 'Pilar 1', der: true }, { titulo: 'F1', der: true },
           { titulo: 'F2', der: true }, { titulo: 'F3', der: true }, { titulo: 'Otros', der: true }],
         (ctl.data || []).filter((f) => meses.has(`${f.anio}-${f.mes}`)).map((f) => el('tr', {},
-          el('th', { scope: 'row' }, `${mesCorto(f.mes)} ${f.anio}`), el('td', { class: 'der' }, num(f.total)), el('td', { class: 'der' }, num(f.pilar)),
+          el('th', { scope: 'row' }, `${mesCorto(f.mes)} ${f.anio}${f.cerrado ? ' (cerrado)' : ''}`), el('td', { class: 'der' }, num(f.total)), el('td', { class: 'der' }, num(f.pilar)),
           el('td', { class: 'der' }, num(f.F1)), el('td', { class: 'der' }, num(f.F2)), el('td', { class: 'der' }, num(f.F3)), el('td', { class: 'der' }, num(f.OTROS))))));
     } catch (e) {
       montar(salida, mensajeError(`${textoError(e)} · Lo ya guardado queda por mes completo; vuelve a subir el archivo para terminar.`));
@@ -343,7 +343,7 @@ function congelar() {
     if (error) { montar(msg, mensajeError(textoError(error))); boton.disabled = false; return; }
     montar(msg, mensajeExito(`Base congelada: ${num(data?.cuentas)} cuentas (${data?.meses || ''}). Las metas no se regeneran solas: córrelas desde el script o con generar_metas(true).`));
   } } }, 'Congelar cuentas base');
-  montar(caja, el('details', {}, el('summary', {}, 'Congelar cuentas base'),
+  montar(caja, el('details', {}, el('summary', { style: { padding: '12px 0' } }, 'Congelar cuentas base'),
     el('p', { class: 'peq' }, 'Recalcula qué clientes son base (compra en los 12 meses previos al corte). Úsalo cuando ya estén cargados esos 12 meses.'),
     el('label', { for: 'congelar-conf' }, 'Confirmación', conf), boton, msg));
   return caja;

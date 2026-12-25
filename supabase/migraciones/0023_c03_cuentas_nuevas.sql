@@ -122,6 +122,8 @@ revoke execute on function public._cuentas_nuevas_mes(int, int) from public, ano
 
 
 -- Varios meses (Año): mes por mes, solo los que tienen ventas.
+-- Al reaplicar en desarrollo: las vistas de analitica (0032) dependen de estas funciones. 0032 las rehace.
+drop view if exists analitica.fuentes_mes, analitica.cuentas_nuevas_mes, analitica.ventas;
 drop function if exists public._cuentas_nuevas_rango(date, date);
 create or replace function public._cuentas_nuevas_rango(p_desde date, p_hasta date)
 returns table (

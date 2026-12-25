@@ -3,7 +3,7 @@
 import { sb } from '../supabase.js';
 import { el, montar, chip, num, fecha, vacio, cargando, mensajeError, textoError, selector, mesLargo, subsegCorto } from '../ui.js';
 import { controlVista, lista } from '../lista.js';
-import { leerInactivas, sinEdn } from './edicion.js';
+import { leerInactivas, sinEdn } from './datos_crm.js';
 
 const TIPO = { nueva: 'Nueva', recuperable: 'Recuperable', no_cuenta: 'No cuenta' };
 const LISTAS = [['cuentan', 'Cuentan'], ['sin_edn', 'Sin EDN'], ['no_cuentan', 'No cuentan'], ['todas', 'Todas']];
@@ -97,7 +97,7 @@ export async function renderSinEdn(cont) {
   const resumen = el('p', { class: 'peq', role: 'status' });
   const control = controlVista('sin-edn', 'Cómo ver los clientes');
   montar(cont, el('a', { href: '#/clientes', class: 'liga-tactil' }, '← Clientes'), el('h1', {}, 'Clientes sin EDN asignado'),
-    el('p', { class: 'sub' }, 'Clientes con Abreviacion vacía o que no corresponde a un EDN. Primero los que son cuenta nueva del mes, luego los que están en agenda y los que compraron Llanta Camión en los últimos 12 meses. Se llenan editando la Abreviacion en la ficha.'),
+    el('p', { class: 'sub' }, 'Clientes con Abreviacion vacía o que no corresponde a un EDN. Primero los que son cuenta nueva del mes, luego los que están en agenda y los que compraron Llanta Camión en los últimos 12 meses. Para asignarlos, solicita la Abreviacion en el CRM Llyasa.'),
     el('div', { class: 'fila' }, el('label', { for: 'se-zona' }, 'Zona', selector({ id: 'se-zona', on: { change: (e) => { f.zona = e.target.value; f.pagina = 0; pintar(); } } },
       [{ valor: '', texto: 'Todas' }, ...zonas], ''))),
     errFil ? mensajeError('No se pudieron cargar las zonas; se muestran todas.') : null, el('div', { class: 'lista-cab' }, resumen, control.nodo), caja);

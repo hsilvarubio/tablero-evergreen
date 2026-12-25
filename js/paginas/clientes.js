@@ -1,4 +1,4 @@
-// Clientes y prospectos (C01-E4, mockup Clientes.dc.html): lista y ficha con edición (C03-E8).
+// Clientes y prospectos (C01-E4, mockup Clientes.dc.html): lista y ficha, de solo lectura (D-87).
 import { sb } from '../supabase.js';
 const NEG_TXT = { en_negociacion: 'En negociación', cotizacion_enviada: 'Cotización enviada', ganada: 'Ganada', perdida: 'Perdida' };
 import {
@@ -7,7 +7,7 @@ import {
 } from '../ui.js';
 
 import { ETAPA_TXT } from './incorporacion.js';  // D-56: lenguaje de Comercial
-import { tarjetaDatosCrm, tarjetaContactos, leerInactivas, sinEdn } from './edicion.js';
+import { tarjetaDatosCrm, tarjetaContactos, leerInactivas, sinEdn } from './datos_crm.js';
 import { controlVista, lista } from '../lista.js';
 const CREDITO_TXT = { no_aplica_contado: 'No aplica (contado)', documentos_solicitados: 'Documentos solicitados', documentos_completos: 'Documentos completos', documentacion_entregada_cartera: 'Documentación entregada a Cartera', en_revision: 'En revisión', autorizado: 'Autorizado', rechazado: 'Rechazado' };
 const TIPO_TXT = { presencial: 'Presencial', whatsapp: 'WhatsApp', llamada: 'Llamada', reunion_linea: 'Reunión en línea' };
@@ -60,7 +60,7 @@ export async function renderLista(cont, { perfil }) {
         el('div', { class: 'sub' }, 'Clientes TYCMORS del CRM y prospectos de la lista objetivo')),
       el('div', { class: 'fila' },
         ['admin', 'direccion', 'comercial', 'puente'].includes(perfil.rol) ? el('a', { class: 'btn', href: '#/sin-edn' }, 'Clientes sin EDN asignado') : null,
-        ['edn', 'puente', 'admin'].includes(perfil.rol) ? el('a', { class: 'btn btn-primario', href: '#/interaccion' }, '+ Nuevo prospecto') : null)),
+        ['edn', 'puente', 'admin'].includes(perfil.rol) ? el('a', { class: 'btn btn-primario', href: '#/interaccion' }, 'Registrar interacción') : null)),
     el('div', { class: 'lista-cab' }, filtros, control.nodo), resultados);
 
   async function pintar() {
@@ -109,7 +109,6 @@ export async function renderFicha(cont, { perfil, params }) {
   const q = new URLSearchParams(d.id_crm ? { id_crm: d.id_crm } : { prospecto: d.prospecto_id });
   const puedeInteraccion = ['edn', 'puente', 'admin'].includes(perfil.rol);
   const dato = (et, v) => el('div', {}, el('div', { class: 'peq' }, et), el('b', {}, v ?? '—'));
-  const recargar = () => renderFicha(cont, { perfil, params });
 
   montar(cont,
     el('a', { href: '#/clientes', class: 'liga-tactil' }, '← Clientes'),
@@ -134,7 +133,7 @@ export async function renderFicha(cont, { perfil, params }) {
             d.giro ? dato('Giro', d.giro) : null),
           d.expediente ? el('a', { href: `#/expediente/${d.expediente.id}` },
             `Ver expediente: ${d.expediente.estado === 'perdido' ? 'Cte. Sin Interés' : ETAPA_TXT[d.expediente.etapa]}${d.expediente.estado === 'pausado' ? ' (pausado)' : ''}`) : null),
-        d.id_crm ? tarjetaDatosCrm(d, recargar) : null,
+        d.id_crm ? tarjetaDatosCrm(d) : null,
         d.id_crm ? el('section', { class: 'tarjeta' },
           el('h2', {}, 'Compra de los últimos 12 meses'),
           c12 ? el('div', { class: 'kpis' },
@@ -164,7 +163,7 @@ export async function renderFicha(cont, { perfil, params }) {
             el('b', {}, fecha(i.fecha)), ` · ${TIPO_TXT[i.tipo]} · ${i.usuario || ''}${i.contacto ? ` · con ${i.contacto}` : ''}${i.primer_contacto ? ' · primer contacto' : ''}`)))
             : el('p', { class: 'sub' }, 'Sin interacciones registradas.'))),
       el('aside', { class: 'lateral' },
-        d.id_crm ? tarjetaContactos(d, recargar) : el('section', { class: 'tarjeta' }, el('h2', {}, 'Contactos'),
+        d.id_crm ? tarjetaContactos(d) : el('section', { class: 'tarjeta' }, el('h2', {}, 'Contactos'),
           el('p', { class: 'sub' }, [d.telefono, d.correo, d.web].filter(Boolean).join(' · ') || 'Sin contactos.')),
         el('div', { class: 'fila' },
           puedeInteraccion ? el('a', { class: 'btn', href: `#/interaccion?${q}` }, 'Registrar interacción') : null))));
