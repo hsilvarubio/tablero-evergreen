@@ -85,15 +85,17 @@ Merge de `cola/C-05` a `main` y push.
 
 Solo después de que la evaluación en desarrollo pase (`docs/reportes/C-05-chat-evaluacion.md`). Sigue `docs/guias/desplegar-chat.md` con el proyecto de producción: llave y tope de gasto, función `preguntar`, secreto `ANTHROPIC_API_KEY`, alta de los cuatro usuarios de D-88 y prueba.
 
-**Primero, las migraciones `0034_c05b_ajustes_chat.sql` y `0035_c05b_dimensiones_por_separado.sql`** (cola C-05b), en ese orden y completas en el SQL Editor, como las demás. Solo cambian textos del glosario y de las instrucciones del chat, y no pisan lo que alguien ya haya editado. Verifica:
+**Primero, las migraciones `0034_c05b_ajustes_chat.sql`, `0035_c05b_dimensiones_por_separado.sql` y `0036_c05b_lineas_de_negocio.sql`** (cola C-05b), en ese orden y completas en el SQL Editor, como las demás. Solo cambian textos del glosario y de las instrucciones del chat, y no pisan lo que alguien ya haya editado. Verifica:
 
 ```sql
 select (select como_se_calcula like '%linea_negocio%' from analitica.glosario where termino = 'Concentración') as glosario,
        (select valor like '%renglones vacíos%' from public.configuracion where clave = 'chat_instrucciones') as instrucciones,
-       (select valor like '%cada dimensión por separado%' from public.configuracion where clave = 'chat_instrucciones') as dimensiones;
+       (select valor like '%cada dimensión por separado%' from public.configuracion where clave = 'chat_instrucciones') as dimensiones,
+       (select valor like '%"Llantas" sin aclarar es Llanta Camión más Llanta AyC%' from public.configuracion where clave = 'chat_instrucciones') as lineas,
+       (select count(*) = 3 from analitica.glosario where termino in ('Llantas', 'Llanta de camión', 'Líneas de negocio')) as terminos;
 ```
 
-Esperado: `true`, `true`, `true`. Después despliega la función con el `index.ts` de C-05b; si ya la habías pegado en producción, vuelve a pegarla.
+Esperado: los cinco en `true`. Después despliega la función con el `index.ts` de C-05b; si ya la habías pegado en producción, vuelve a pegarla.
 
 Antes de dar de alta, confirma dos cosas:
 

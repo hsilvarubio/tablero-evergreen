@@ -1,6 +1,6 @@
 # C-05 · Evaluación del chat
 
-**Estado: cumple el criterio completo (vuelta 4), con el `index.ts` nuevo y las migraciones 0034 y 0035.** Queda un error que el criterio no mide: en D8 el chat contó como "llantas" productos que no lo son (ver "Error encontrado en D8").
+**Estado: cumple el criterio completo (vuelta 4), con el `index.ts` nuevo y las migraciones 0034 y 0035.** El error que se encontró en D8 quedó corregido con `0036` (D-99) y se comprobó repitiendo 6 preguntas; las 28 completas no se han corrido con `0036`.
 
 Las cuatro vueltas se corrieron el 25 dic 2026 contra la función desplegada en desarrollo, con ventas al 21 dic 2026.
 
@@ -123,7 +123,23 @@ D8 dijo bien que no hay datos de promociones, pero sus cifras de contexto dicen 
 
 - **Por qué no lo vio el evaluador:** en las preguntas sin datos solo revisa que lo declaren. Se encontró al comprobar a mano.
 - **Causa probable:** el glosario pide "filtrar la línea de negocio" para hablar de llantas, pero no dice cuáles líneas son. En las vueltas 1 a 3 el chat separó por línea de negocio y concluyó sobre Llanta Camión.
-- **Pendiente:** definir qué líneas cuentan como llanta (en especial pólizas y renovado) y escribirlo en el glosario. No se corrigió en esta cola.
+- **Corregido** con la definición del Orquestador (D-99) en `0036`; ver la sección siguiente.
+
+## Repetición con D-99 (`0036`)
+
+25 dic 2026, 23:36, `--solo D8,V1,V2,V3,V4,V12`: 6 de 6 aciertan, todas en menos de 30 s y con formato completo. El resultado de arriba es el de la vuelta 4.
+
+| Pregunta | Acierto | Segundos | Qué se comprobó a mano |
+|---|---|---|---|
+| D8 | sí | 19 | Usa solo Llanta Camión y Llanta AyC, por separado. Piezas, venta, márgenes, volumen, precio y mezcla coinciden con SQL directo, y dice qué líneas tomó |
+| V1 a V4 | sí | 7, 6, 10 y 12 | Venta con todas las líneas, y lo dicen |
+| V12 | sí | 16 | Desglosa en Llanta Camión, Llanta AyC, Taller y Otras |
+
+- **Revisión de las 28 respuestas de la vuelta 4:** solo D8 usó "llantas" con otra definición. Las demás dicen "Llanta Camión" y filtran esa línea, o usan todas las líneas para la venta.
+- **Cifras esperadas:** cambiaron V12 (las 3 líneas principales y Otras) y las lecturas de D4 por línea. Con la vara nueva, la vuelta 4 solo fallaría en V12, por eso se repitió. D4 sigue acertando.
+- **Sin repetir:** en la vuelta 4, D3 desglosó las 8 líneas y D4 nombró Llanta Agrícola aparte. Sus cifras son correctas, pero ese formato es anterior a D-99 y no se ha visto con `0036`.
+- **Texto por cuidar:** V4 escribió "ambos meses cerrados en el calendario". Los dos meses ya terminaron, pero ninguno tiene cierre registrado en desarrollo; se puede confundir con "Cerrar mes" (D-86).
+- **Costo:** USD 0.0296 por pregunta. D8, V1 y V12 arrancan a la vez y pagan por escribir las instrucciones en caché; con solo 6 preguntas no se diluye y no se compara con una corrida completa.
 
 ## Corrida parcial con el `index.ts` nuevo (antes de 0035)
 
@@ -149,12 +165,12 @@ D8 dijo bien que no hay datos de promociones, pero sus cifras de contexto dicen 
 | 2 → 3 | D4, D6 y V6: tabla con título y columnas, sin renglones. En D4, además, faltó la cifra esperada, que iba en la tabla | El modelo a veces la manda así | Instrucciones (`0034`); el evaluador ahora lo detecta |
 | Después de la 3 | D6: otra tabla sin renglones | Error de `index.ts`: revisaba el número de celdas, pero dejaba pasar una tabla vacía | `index.ts` pide los renglones una vez; si no llegan, entrega la respuesta sin tabla y lo anota en los Logs de la función |
 | Parcial → 4 | D4 incompleta: se fue directo a los cruces y omitió la sucursal principal | Las instrucciones no pedían revisar cada dimensión por separado | Instrucciones (`0035`) |
+| Después de la 4 | D8: contó como llantas aceite, pólizas y otros | El glosario no decía qué líneas son llanta | Glosario e instrucciones (`0036`, D-99) y cifras esperadas de V12 y D4 |
 
 ## Qué falta
 
-1. En producción: `0034`, `0035` y el mismo `index.ts` (`docs/reportes/C-05-produccion.md`, paso 6).
-2. Definir en el glosario qué líneas cuentan como llanta (ver "Error encontrado en D8"); conviene antes de abrir el chat.
-3. Si en los Logs de la función sale "se entregó sin tabla", el código la quitó porque el modelo no la llenó.
+1. En producción: `0034`, `0035`, `0036` y el mismo `index.ts` (`docs/reportes/C-05-produccion.md`, paso 6).
+2. Si en los Logs de la función sale "se entregó sin tabla", el código la quitó porque el modelo no la llenó.
 
 ## Alcance de la medición
 

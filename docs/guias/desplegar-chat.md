@@ -9,7 +9,7 @@ Lo hace el Orquestador desde los paneles de Supabase y Anthropic, sin consola (D
 
 ## 1. Antes de empezar
 
-- La base debe tener las migraciones `0030` a `0035`. En dev ya están; en producción, sigue `docs/reportes/C-05-produccion.md`.
+- La base debe tener las migraciones `0030` a `0036`. En dev ya están; en producción, sigue `docs/reportes/C-05-produccion.md`.
 
 ## 2. Llave y tope de gasto en Anthropic
 

@@ -503,3 +503,31 @@ def test_0035_agrega_la_regla_una_vez(esc):
     _conf(cn, "chat_instrucciones", "PRUEBA instrucciones")
     cn.execute(sql)
     assert cn.execute(leer).fetchone()[0] == "PRUEBA instrucciones"
+
+
+def test_0036_lineas_de_negocio(esc):
+    """D-99: qué es llanta y cómo se desglosa; con los nombres de línea que hay en ventas, repetible, convive con 0032 a 0035 y no pisa lo editado."""
+    cn, *_ = esc
+    pasos = [(MIGRACIONES / f).read_text(encoding="utf-8") for f in ("0032_c05_analitica.sql", "0033_c05_chat.sql", "0034_c05b_ajustes_chat.sql", "0035_c05b_dimensiones_por_separado.sql")]
+    sql = (MIGRACIONES / "0036_c05b_lineas_de_negocio.sql").read_text(encoding="utf-8")
+    leer = "select (select jsonb_object_agg(termino, como_se_calcula) from analitica.glosario), (select valor from public.configuracion where clave = 'chat_instrucciones')"
+    cn.execute("delete from analitica.glosario")
+    cn.execute("delete from public.configuracion where clave = 'chat_instrucciones'")
+    for x in pasos:
+        cn.execute(x)
+    g0, i0 = cn.execute(leer).fetchone()
+    cn.execute(sql)
+    g, i = cn.execute(leer).fetchone()
+    assert set(g) - set(g0) == {"Llantas", "Llanta de camión", "Líneas de negocio"}
+    assert {t for t in g0 if g[t] != g0[t]} == {"Unidades", "Venta"}
+    assert "in ('LlantaCamion', 'LlantaAyC')" in g["Llantas"] and i != i0 and "Los totales incluyen" not in i and "cada dimensión por separado" in i
+    for x in (*pasos, sql):  # repetir cualquiera, en orden, no cambia nada
+        cn.execute(x)
+    assert cn.execute(leer).fetchone() == (g, i)
+    lineas = [x for x, in cn.execute("select distinct linea_negocio from analitica.ventas").fetchall()]
+    assert lineas and all(x in g["Líneas de negocio"] for x in lineas)
+    cn.execute("update analitica.glosario set como_se_calcula = 'PRUEBA' where termino in ('Llantas', 'Unidades', 'Venta')")
+    _conf(cn, "chat_instrucciones", "PRUEBA instrucciones")
+    antes = cn.execute(leer).fetchone()
+    cn.execute(sql)
+    assert cn.execute(leer).fetchone() == antes

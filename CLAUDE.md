@@ -13,7 +13,7 @@ Es una **beta**: lo más simple que funcione. El CRM definitivo se hará durante
 
 ## Documentos que mandan (léelos antes de cada cola)
 
-1. `docs/decisiones.md`: registro de decisiones D-01…D-98. **Nunca contradigas una decisión registrada.** Si algo la contradice, detente y escala.
+1. `docs/decisiones.md`: registro de decisiones D-01…D-99. **Nunca contradigas una decisión registrada.** Si algo la contradice, detente y escala.
 2. `docs/modelo-datos.md`: tablas, roles, reglas de negocio.
 3. `docs/mockups/*.dc.html`: pantallas aprobadas por el Orquestador. Úsalas como referencia de contenido, textos y estilo (colores, tipografía, componentes). No son código para copiar tal cual: el formato `.dc.html` es del lienzo de diseño.
 4. La cola en curso en `docs/colas/` y sus épicas en `docs/epicas/`.

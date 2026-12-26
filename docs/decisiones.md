@@ -103,6 +103,7 @@ Fecha de arranque: 16 dic 2026. Primera presentación: viernes 18 dic 2026. Entr
 | D-96 | **Despliegue de la Edge Function** lo hace el Orquestador (en dev y en prod) desde el panel de Supabase, como el SQL. Claude Code escribe el código y la guía paso a paso; nunca despliega ni lee llaves. Todo lo que cambie con frecuencia (instrucciones, glosario, modelo, límites) vive en la base, no en el código de la función, para no redesplegar | D-28, D-32 |
 | D-97 | **Claude Code no lee secretos ni datos fuente por ningún medio:** además de Read/Edit, se niegan en `.claude/settings.json` los comandos de consola que leen `.env*` o `C:\Datos\**` (cat, type, Get-Content, gc, more, Select-String, findstr, python -c/open, etc.). Los scripts del proyecto siguen leyendo `.env` por sí mismos | Incidente de C-04 |
 | D-98 | **Los nombres de los EDN sí pueden viajar a la API de Anthropic:** EDN asignado, EDN acreditado y su actividad. Amplía la lista de D-94; lo demás de D-94 sigue igual | Confirmado por el Orquestador el 25 dic 2026 |
+| D-99 | **Líneas de negocio en el chat.** "Llantas" sin aclarar = LlantaCamion + LlantaAyC (piezas); Agrícola y Mueve Tierra solo si las piden por nombre; nunca pólizas de garantía, renovado, aceites ni TallerServicio. "Llanta de camión" = solo LlantaCamion (Plan de Choque). "Venta" o "venta total" en pesos = todas las líneas. Líneas principales: Llanta Camión, Llanta AyC y Taller (TallerServicio); los desgloses por línea llevan esas 3 y "Otras". Si la pregunta no aclara la línea, la respuesta dice en "Cómo lo calculé" qué tomó | Confirmado por el Orquestador el 25 dic 2026; el chat había contado aceites y pólizas como llantas |
 
 **D-62 a D-79** (22 dic 2026, revisión de C-02 en producción): donde contradigan a D-45, D-49, D-50 o a la regla de cuenta nueva de C-02 (T-12), mandan estas. D-73 sustituye el flujo "Solicitar corrección" de D-19: los cambios se editan en el CRM beta y TI los impacta en el ERP.
 
@@ -110,7 +111,7 @@ Fecha de arranque: 16 dic 2026. Primera presentación: viernes 18 dic 2026. Entr
 
 **D-86 a D-97** (24 dic 2026, reunión de Dirección): D-87 suspende la edición de D-73, D-74 y D-75 hasta que los dos sistemas se comuniquen; D-89 concreta D-11 para el chat; D-86 fija los números de F2 (D-66, D-82) al cerrar el mes.
 
-**D-98** (25 dic 2026, evaluación del chat): completa a D-94.
+**D-98** (25 dic 2026, evaluación del chat): completa a D-94. **D-99** (misma fecha): precisa el glosario de D-90.
 
 ## Riesgo a comunicar a Dirección
 
