@@ -459,3 +459,76 @@ def test_0033_idempotente_y_no_pisa_lo_editado(esc):
         cn.execute(SQL_0033)
         for x, y in zip(antes, _huella(cn)):
             assert x == y
+
+
+def test_0034_cambia_solo_el_texto_original(esc):
+    """C-05b: ajusta glosario e instrucciones, dos veces da lo mismo y no pisa lo editado."""
+    cn, *_ = esc
+    sql = (MIGRACIONES / "0034_c05b_ajustes_chat.sql").read_text(encoding="utf-8")
+    leer = "select g.como_se_calcula, g.columnas, c.valor from analitica.glosario g, public.configuracion c where g.termino = 'Concentración' and c.clave = 'chat_instrucciones'"
+    cn.execute("delete from analitica.glosario where termino = 'Concentración'")
+    cn.execute("delete from public.configuracion where clave = 'chat_instrucciones'")
+    cn.execute((MIGRACIONES / "0032_c05_analitica.sql").read_text(encoding="utf-8"))
+    cn.execute(SQL_0033)
+    original = cn.execute(leer).fetchone()
+    cn.execute(sql)
+    nuevo = cn.execute(leer).fetchone()
+    assert all(a != b for a, b in zip(original, nuevo)) and "linea_negocio" in nuevo[0] and "renglones vacíos" in nuevo[2]
+    cn.execute(sql)
+    assert cn.execute(leer).fetchone() == nuevo
+    for col, valor in (("como_se_calcula", "PRUEBA"), ("columnas", "PRUEBA")):
+        cn.execute("update analitica.glosario set como_se_calcula = %s, columnas = %s where termino = 'Concentración'", original[:2])
+        cn.execute(f"update analitica.glosario set {col} = %s where termino = 'Concentración'", (valor,))
+        _conf(cn, "chat_instrucciones", "PRUEBA instrucciones")
+        antes = cn.execute(leer).fetchone()
+        cn.execute(sql)
+        assert cn.execute(leer).fetchone() == antes
+
+
+def test_0035_agrega_la_regla_una_vez(esc):
+    """C-05b: dimensiones por separado; repetirla da lo mismo, conserva el resto y no pisa lo editado."""
+    cn, *_ = esc
+    sql = (MIGRACIONES / "0035_c05b_dimensiones_por_separado.sql").read_text(encoding="utf-8")
+    leer = "select valor from public.configuracion where clave = 'chat_instrucciones'"
+    cn.execute("delete from public.configuracion where clave = 'chat_instrucciones'")
+    cn.execute(SQL_0033)
+    cn.execute((MIGRACIONES / "0034_c05b_ajustes_chat.sql").read_text(encoding="utf-8"))
+    antes = cn.execute(leer).fetchone()[0].split("\n")
+    for _ in range(2):
+        cn.execute(sql)
+        nuevo = cn.execute(leer).fetchone()[0].split("\n")
+        regla = [x for x in nuevo if "cada dimensión por separado" in x]
+        assert len(regla) == 1 and [x for x in nuevo if x not in regla] == antes
+        assert nuevo[nuevo.index(regla[0]) + 1].startswith("- En los seguimientos")
+    _conf(cn, "chat_instrucciones", "PRUEBA instrucciones")
+    cn.execute(sql)
+    assert cn.execute(leer).fetchone()[0] == "PRUEBA instrucciones"
+
+
+def test_0036_lineas_de_negocio(esc):
+    """D-99: qué es llanta y cómo se desglosa; con los nombres de línea que hay en ventas, repetible, convive con 0032 a 0035 y no pisa lo editado."""
+    cn, *_ = esc
+    pasos = [(MIGRACIONES / f).read_text(encoding="utf-8") for f in ("0032_c05_analitica.sql", "0033_c05_chat.sql", "0034_c05b_ajustes_chat.sql", "0035_c05b_dimensiones_por_separado.sql")]
+    sql = (MIGRACIONES / "0036_c05b_lineas_de_negocio.sql").read_text(encoding="utf-8")
+    leer = "select (select jsonb_object_agg(termino, como_se_calcula) from analitica.glosario), (select valor from public.configuracion where clave = 'chat_instrucciones')"
+    cn.execute("delete from analitica.glosario")
+    cn.execute("delete from public.configuracion where clave = 'chat_instrucciones'")
+    for x in pasos:
+        cn.execute(x)
+    g0, i0 = cn.execute(leer).fetchone()
+    cn.execute(sql)
+    g, i = cn.execute(leer).fetchone()
+    assert set(g) - set(g0) == {"Llantas", "Llanta de camión", "Líneas de negocio"}
+    assert {t for t in g0 if g[t] != g0[t]} == {"Unidades", "Venta"}
+    assert "in ('LlantaCamion', 'LlantaAyC')" in g["Llantas"] and i != i0 and "Los totales incluyen" not in i and "cada dimensión por separado" in i
+    assert i.count("solo del cierre de mes del sistema") == 1
+    for x in (*pasos, sql):  # repetir cualquiera, en orden, no cambia nada
+        cn.execute(x)
+    assert cn.execute(leer).fetchone() == (g, i)
+    lineas = [x for x, in cn.execute("select distinct linea_negocio from analitica.ventas").fetchall()]
+    assert lineas and all(x in g["Líneas de negocio"] for x in lineas)
+    cn.execute("update analitica.glosario set como_se_calcula = 'PRUEBA' where termino in ('Llantas', 'Unidades', 'Venta')")
+    _conf(cn, "chat_instrucciones", "PRUEBA instrucciones")
+    antes = cn.execute(leer).fetchone()
+    cn.execute(sql)
+    assert cn.execute(leer).fetchone() == antes

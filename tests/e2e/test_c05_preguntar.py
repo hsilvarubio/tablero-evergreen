@@ -168,6 +168,33 @@ def test_respuesta_mal_formada_se_corrige(fn):
     assert fn([{"content": [mala]}])["status"] == 502  # si insiste, se rinde
 
 
+VACIA = {"titulo": "t", "columnas": [{"titulo": "a", "formato": "texto"}], "renglones": []}
+
+
+def test_tabla_sin_renglones_se_pide_una_vez(fn):
+    llena = {**VACIA, "renglones": [["x"]]}
+    r = fn([{"content": [respuesta(tabla=VACIA)]}, {"content": [respuesta(tabla=llena)]}])
+    assert r["status"] == 200 and r["cuerpo"]["respuesta"]["tabla"] == llena
+    ida, aviso = r["S"]["peticiones"][1]["messages"][-2:]
+    assert "sin renglones" in aviso["content"][0]["content"] and ida["content"][0]["input"]["tabla"] == VACIA  # el historial no se toca
+
+
+@pytest.mark.parametrize("despues,peticiones", [
+    ({"content": [respuesta(tabla=VACIA)]}, 2), ({"lanza": "RateLimitError", "status": 429}, 2), ({"stop_reason": "max_tokens", "content": []}, 2),
+    ({"stop_reason": "end_turn", "content": [{"type": "text", "text": "hola"}]}, 3)])
+def test_si_no_llega_la_tabla_se_entrega_lo_que_ya_servia(fn, despues, peticiones):
+    r = fn([{"content": [respuesta(tabla=VACIA)]}, despues])
+    x = terminar(r)
+    assert r["status"] == 200 and r["cuerpo"]["respuesta"]["tabla"] is None and r["cuerpo"]["respuesta"]["cifras"] == BUENA["cifras"]
+    assert len(r["S"]["peticiones"]) == peticiones and len(x) == 1 and not x[0]["p"].get("error")
+
+
+@pytest.mark.parametrize("reloj", [39_000, 60_000])
+def test_tabla_sin_renglones_y_sin_tiempo_no_se_vuelve_a_pedir(fn, reloj):
+    r = fn([{"content": [respuesta(tabla=VACIA)], "reloj": reloj}])
+    assert r["status"] == 200 and r["cuerpo"]["respuesta"]["tabla"] is None and len(r["S"]["peticiones"]) == 1
+
+
 def test_texto_suelto_se_pide_con_formato(fn):
     r = fn([{"stop_reason": "end_turn", "content": [{"type": "text", "text": "hola"}]}, {"content": [respuesta()]}])
     assert r["status"] == 200 and len(r["S"]["peticiones"]) == 2

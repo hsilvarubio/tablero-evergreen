@@ -38,4 +38,5 @@ def test_basta_una_lectura_pero_completa():
 def test_sin_datos_y_formato():
     p = {"id": "N1", "sin_datos": True}
     assert evaluar(p, {**R, "sin_datos": True}, {}, "2026-12-21")["acierto"] and not evaluar(p, R, {}, "2026-12-21")["acierto"]
+    assert formato_ok({**R, "tabla": {"renglones": []}}, "2026-12-21") == ["tabla vacía"]
     assert formato_ok(R, "2026-12-21") == [] and formato_ok({**R, "sugerencias": [], "como_lo_calcule": " "}, "x") == ["cómo lo calculé", "datos al", "sugerencias"]
