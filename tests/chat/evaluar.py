@@ -172,7 +172,8 @@ def main():
             with concurrent.futures.ThreadPoolExecutor(4) as ex:
                 filas = [f for g in ex.map(conversacion, [p for p in preguntas if not p.get("sigue_a")]) for f in g]
             c = cn.execute("select avg(costo_usd), avg(tokens_entrada + coalesce(tokens_cache_escritura, 0)), avg(tokens_cache_lectura), avg(tokens_salida), max(modelo),"
-                           " jsonb_agg(jsonb_build_object('pregunta', pregunta, 'consultas', consultas, 'error', error, 'ms', duracion_ms) order by id)"
+                           " jsonb_agg(jsonb_build_object('pregunta', pregunta, 'consultas', consultas, 'error', error, 'ms', duracion_ms, 'usd', costo_usd,"
+                           " 'entrada', tokens_entrada, 'cache_escritura', tokens_cache_escritura, 'cache_lectura', tokens_cache_lectura, 'salida', tokens_salida) order by id)"
                            " from public.chat_bitacora where perfil_id = %s and creado >= %s", (uid, desde)).fetchone()
         finally:  # el usuario de prueba queda como estaba y no deja conversaciones
             cn.execute("delete from public.chat_bitacora where perfil_id = %s", (uid,))

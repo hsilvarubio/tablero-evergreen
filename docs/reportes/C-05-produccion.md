@@ -85,14 +85,15 @@ Merge de `cola/C-05` a `main` y push.
 
 Solo después de que la evaluación en desarrollo pase (`docs/reportes/C-05-chat-evaluacion.md`). Sigue `docs/guias/desplegar-chat.md` con el proyecto de producción: llave y tope de gasto, función `preguntar`, secreto `ANTHROPIC_API_KEY`, alta de los cuatro usuarios de D-88 y prueba.
 
-**Primero, la migración `0034_c05b_ajustes_chat.sql`** (cola C-05b): completa en el SQL Editor, como las demás. Solo cambia textos del glosario y de las instrucciones del chat, y no pisa lo que alguien ya haya editado. Verifica:
+**Primero, las migraciones `0034_c05b_ajustes_chat.sql` y `0035_c05b_dimensiones_por_separado.sql`** (cola C-05b), en ese orden y completas en el SQL Editor, como las demás. Solo cambian textos del glosario y de las instrucciones del chat, y no pisan lo que alguien ya haya editado. Verifica:
 
 ```sql
 select (select como_se_calcula like '%linea_negocio%' from analitica.glosario where termino = 'Concentración') as glosario,
-       (select valor like '%renglones vacíos%' from public.configuracion where clave = 'chat_instrucciones') as instrucciones;
+       (select valor like '%renglones vacíos%' from public.configuracion where clave = 'chat_instrucciones') as instrucciones,
+       (select valor like '%cada dimensión por separado%' from public.configuracion where clave = 'chat_instrucciones') as dimensiones;
 ```
 
-Esperado: `true`, `true`. Después despliega la función con el `index.ts` de C-05b; si ya la habías pegado en producción, vuelve a pegarla.
+Esperado: `true`, `true`, `true`. Después despliega la función con el `index.ts` de C-05b; si ya la habías pegado en producción, vuelve a pegarla.
 
 Antes de dar de alta, confirma dos cosas:
 

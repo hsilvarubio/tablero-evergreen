@@ -1,22 +1,22 @@
 # C-05 · Evaluación del chat
 
-**Estado: la vuelta 3 cumple el criterio completo. Con el `index.ts` nuevo solo hay una corrida parcial, y D4 no acertó;** por eso no se repitieron las 28 (ver "Corrida parcial con el `index.ts` nuevo").
+**Estado: cumple el criterio completo (vuelta 4), con el `index.ts` nuevo y las migraciones 0034 y 0035.** Queda un error que el criterio no mide: en D8 el chat contó como "llantas" productos que no lo son (ver "Error encontrado en D8").
 
-Las tres vueltas se corrieron el 25 dic 2026 contra la función desplegada en desarrollo, con ventas al 21 dic 2026.
+Las cuatro vueltas se corrieron el 25 dic 2026 contra la función desplegada en desarrollo, con ventas al 21 dic 2026.
 
-| | Meta | Vuelta 1 | Vuelta 2 | Vuelta 3 |
-|---|---|---|---|---|
-| Cifras correctas (24 con datos) | ≥ 90 % (22) | 21; 23 con la vara corregida¹ | 23 | **24** |
-| Sin datos: lo dicen (4)³ | 4 | 4 | 4 | **4** |
-| Respuestas en < 30 s (28) | 90 % | 28 | 28 | **28** |
-| Mediana / p90 | — | 12 s / 26 s | 12 s / 23 s | **11 s / 21 s** |
-| Con "Cómo lo calculé" y "Datos al" (28) | 100 % | 28 | 28 | **28** |
-| Tablas sin renglones² | 0 | 0 de 15 | 3 de 15 | **1 de 14** |
-| Costo promedio por pregunta | reportado | USD 0.0214 | USD 0.0212 | **USD 0.0206** |
+| | Meta | Vuelta 1 | Vuelta 2 | Vuelta 3 | Vuelta 4 |
+|---|---|---|---|---|---|
+| Cifras correctas (24 con datos) | ≥ 90 % (22) | 21; 23 con la vara corregida¹ | 23 | 24 | **24** |
+| Sin datos: lo dicen (4)³ | 4 | 4 | 4 | 4 | **4** |
+| Respuestas en < 30 s (28) | 90 % | 28 | 28 | 28 | **27** |
+| Mediana / p90 | — | 12 s / 26 s | 12 s / 23 s | 11 s / 21 s | **10 s / 23 s** |
+| Con "Cómo lo calculé" y "Datos al" (28) | 100 % | 28 | 28 | 28 | **28** |
+| Tablas sin renglones² | 0 | 0 de 15 | 3 de 15 | 1 de 14 | **0 de 14** |
+| Costo promedio por pregunta | reportado | USD 0.0214 | USD 0.0212 | USD 0.0206 | **USD 0.0219** |
 
 ¹ Dos de las tres fallas eran de las cifras esperadas, no del chat (ver Ajustes).
-² No es parte del criterio de la épica, pero la persona ve una tabla vacía. El evaluador ahora lo cuenta como falta de formato; por eso ese renglón dice "No" en el resultado de abajo.
-³ El evaluador revisa que lo declaren. Se revisó además a mano que no inventan: N1 a N3 no traen ninguna cifra; D8 ofrece como contexto cifras de venta, piezas, margen y utilidad, y coinciden con SQL directo.
+² No es parte del criterio de la épica, pero la persona ve una tabla vacía. El evaluador ahora lo cuenta como falta de formato; por eso la vuelta 3 marcó "No" en ese renglón.
+³ El evaluador revisa que lo declaren. Se revisó además a mano que no inventan: N1 a N3 no traen ninguna cifra; D8 ofrece como contexto cifras de venta, piezas, margen y utilidad. En las vueltas 1 a 3 coinciden con SQL directo; en la 4 están mal etiquetadas (ver "Error encontrado en D8").
 
 ## Qué está listo
 
@@ -51,53 +51,83 @@ Si no se cumple, se ajustan las instrucciones, el glosario o las vistas, y cada 
 ## Resultado
 
 <!-- evaluacion:inicio -->
-Corrida del 2026-12-25 14:47 en desarrollo, modelo `claude-sonnet-5-5`, 28 preguntas.
+Corrida del 2026-12-25 23:19 en desarrollo, modelo `claude-sonnet-5-5`, 28 preguntas.
 
 | Criterio | Resultado | ¿Cumple? |
 |---|---|---|
 | ≥ 90 % de las preguntas con datos, con cifras correctas (±0.5 %) | 24 de 24 | Sí |
 | Las preguntas sin datos lo dicen | 4 de 4 | Sí |
-| 90 % de las respuestas en < 30 s | 28 de 28; mediana 11 s, p90 21 s | Sí |
-| 100 % con "Cómo lo calculé" y "Datos al" y formato completo | 27 de 28 | **No** |
-| Costo promedio por pregunta | USD 0.0206; tokens: 2,062 de entrada, 12,394 de caché, 1,417 de salida | — |
+| 90 % de las respuestas en < 30 s | 27 de 28; mediana 10 s, p90 23 s | Sí |
+| 100 % con "Cómo lo calculé" y "Datos al" y formato completo | 28 de 28 | Sí |
+| Costo promedio por pregunta | USD 0.0219; tokens: 2,118 de entrada, 13,737 de caché, 1,527 de salida | — |
 
 | Pregunta | Acierto | Segundos | Formato |
 |---|---|---|---|
 | D1 | sí | 18 | completo |
 | D2 | sí | 18 | completo |
-| D3 | sí | 21 | completo |
-| D4 | sí | 23 | completo |
-| D5 | sí | 18 | completo |
-| D6 | sí | 17 | tabla vacía |
+| D3 | sí | 23 | completo |
+| D4 | sí | 32 | completo |
+| D5 | sí | 24 | completo |
+| D6 | sí | 18 | completo |
 | D7 | sí | 15 | completo |
-| D8 | sí | 22 | completo |
-| V1 | sí | 11 | completo |
-| V2 | sí | 7 | completo |
-| V3 | sí | 11 | completo |
-| V4 | sí | 10 | completo |
-| V5 | sí | 12 | completo |
-| V6 | sí | 11 | completo |
-| V7 | sí | 15 | completo |
-| V8 | sí | 14 | completo |
+| D8 | sí | 12 | completo |
+| V1 | sí | 7 | completo |
+| V2 | sí | 8 | completo |
+| V3 | sí | 17 | completo |
+| V4 | sí | 11 | completo |
+| V5 | sí | 10 | completo |
+| V6 | sí | 10 | completo |
+| V7 | sí | 18 | completo |
+| V8 | sí | 9 | completo |
 | V9 | sí | 8 | completo |
 | V10 | sí | 11 | completo |
 | V11 | sí | 9 | completo |
-| V12 | sí | 12 | completo |
-| V13 | sí | 10 | completo |
+| V12 | sí | 13 | completo |
+| V13 | sí | 9 | completo |
 | V14 | sí | 8 | completo |
 | V15 | sí | 15 | completo |
 | V16 | sí | 6 | completo |
-| V17 | sí | 7 | completo |
+| V17 | sí | 6 | completo |
 | N1 | sí | 4 | completo |
 | N2 | sí | 4 | completo |
 | N3 | sí | 4 | completo |
 <!-- evaluacion:fin -->
 
-El detalle de cada vuelta (preguntas, respuestas y SQL) está en `privado/chat-detalle-vuelta1.json` a `-vuelta3.json`, sin versionar. El costo de cada vuelta salió de la bitácora al terminar; los archivos lo guardan a partir de la siguiente corrida.
+El detalle de cada vuelta (preguntas, respuestas y SQL) está en `privado/chat-detalle-vuelta1.json` a `-vuelta4.json`, sin versionar. Desde la vuelta 4 incluye el costo y los tokens de cada pregunta; de las tres primeras solo hay promedios.
 
-## Corrida parcial con el `index.ts` nuevo
+## Vuelta 4: por categoría y costo
 
-25 dic 2026, 23:14, `--solo D4,D6,V6` (V5 se agrega sola porque V6 la sigue). El resultado de arriba es el de la vuelta 3, la última completa.
+| Categoría | Aciertos | Mediana (vuelta 3) | Máximo (vuelta 3) | Costo por pregunta |
+|---|---|---|---|---|
+| Dirección (D1 a D8; D8 no tiene datos) | 8 de 8 | 18 s (18 s) | 32 s (23 s) | USD 0.0358 |
+| Variantes y seguimientos (V1 a V17) | 17 de 17 | 9 s (11 s) | 18 s (15 s) | USD 0.0183 |
+| Sin datos (N1 a N3) | 3 de 3 | 4 s (4 s) | 4 s (4 s) | USD 0.0055 |
+
+**El costo subió 7 % contra la vuelta 3** (de USD 0.0206 a 0.0219). La vuelta 3 no guardó el costo por pregunta, así que solo se comparan promedios:
+
+| Componente, por pregunta | Vuelta 3 | Vuelta 4 | Efecto en el costo |
+|---|---|---|---|
+| Tokens de salida | 1,417 | 1,527 | + USD 0.0011 |
+| Tokens nuevos y escritos en caché | 2,062 | 2,118 | + USD 0.0001 |
+| Tokens leídos de caché | 12,394 | 13,737 | + USD 0.0001 |
+| Consultas SQL (total de la vuelta) | 31 | 32 | incluido arriba |
+
+- **Causa probable: más tokens de salida**, cerca del 80 % del aumento. No fueron más consultas ni caché desaprovechada. Con una corrida de cada una, 7 % también puede ser variación normal del modelo.
+- **Caché:** se aprovecha, pero las 4 preguntas que arrancan a la vez pagan por escribir las instrucciones. Eso, más preguntas de respuesta larga, explica los USD 0.0401 de la corrida parcial: con solo 4 preguntas no se diluye. Esas mismas 4 costaron USD 0.0287 en la vuelta 4.
+- **D4** ya revisa las seis dimensiones por separado y nombra la sucursal que faltaba. Tardó 32 s, la única sobre 30 s: su consulta tomó 9 s y su respuesta es la más larga.
+- **D5** pregunta por sucursales y se quedó en esa dimensión; no revisó las demás.
+
+## Error encontrado en D8 (vuelta 4)
+
+D8 dijo bien que no hay datos de promociones, pero sus cifras de contexto dicen "llantas" y suman todo menos TallerServicio: incluyen aceite, pólizas y otros. Dio 20,334 piezas del 1 al 21 de diciembre; las cuatro líneas de llanta (Camión, AyC, Agrícola y Mueve Tierra) suman 15,553.
+
+- **Por qué no lo vio el evaluador:** en las preguntas sin datos solo revisa que lo declaren. Se encontró al comprobar a mano.
+- **Causa probable:** el glosario pide "filtrar la línea de negocio" para hablar de llantas, pero no dice cuáles líneas son. En las vueltas 1 a 3 el chat separó por línea de negocio y concluyó sobre Llanta Camión.
+- **Pendiente:** definir qué líneas cuentan como llanta (en especial pólizas y renovado) y escribirlo en el glosario. No se corrigió en esta cola.
+
+## Corrida parcial con el `index.ts` nuevo (antes de 0035)
+
+25 dic 2026, 23:14, `--solo D4,D6,V6` (V5 se agrega sola porque V6 la sigue).
 
 | Pregunta | Acierto | Segundos | Renglones de la tabla |
 |---|---|---|---|
@@ -108,7 +138,7 @@ El detalle de cada vuelta (preguntas, respuestas y SQL) está en `privado/chat-d
 
 - **Tablas:** ninguna salió vacía. La medición no distingue si el modelo la llenó a la primera o si se la pidió `index.ts`; eso no queda en la bitácora.
 - **D4:** los 8 renglones coinciden con SQL directo, pero el chat cruzó línea con segmento y con zona, y omitió la sucursal que más crece con menos margen, que es una de las cifras esperadas. Es una respuesta correcta pero incompleta. No se cambió la vara.
-- **Costo:** USD 0.0401 por pregunta, contra 0.0206 en la vuelta 3. Son solo 4 preguntas y no se investigó la causa; no es comparable con una corrida completa.
+- **Costo:** USD 0.0401 por pregunta, contra 0.0206 en la vuelta 3. La causa está en "Vuelta 4: por categoría y costo", punto de caché.
 
 ## Ajustes
 
@@ -118,12 +148,13 @@ El detalle de cada vuelta (preguntas, respuestas y SQL) está en `privado/chat-d
 | 1 → 2 | V3 y V4: "¿Y en Chihuahua?", "Compáralo con octubre" | Error de la vara. Siguen a "¿Y solo TYCMORS?" y el chat conservó ese filtro, como piden sus instrucciones; las cifras esperadas no lo traían | `tests/chat/esperados.py` |
 | 2 → 3 | D4, D6 y V6: tabla con título y columnas, sin renglones. En D4, además, faltó la cifra esperada, que iba en la tabla | El modelo a veces la manda así | Instrucciones (`0034`); el evaluador ahora lo detecta |
 | Después de la 3 | D6: otra tabla sin renglones | Error de `index.ts`: revisaba el número de celdas, pero dejaba pasar una tabla vacía | `index.ts` pide los renglones una vez; si no llegan, entrega la respuesta sin tabla y lo anota en los Logs de la función |
+| Parcial → 4 | D4 incompleta: se fue directo a los cruces y omitió la sucursal principal | Las instrucciones no pedían revisar cada dimensión por separado | Instrucciones (`0035`) |
 
 ## Qué falta
 
-1. Decidir qué hacer con D4 y, después, repetir las 28 con el `index.ts` nuevo (`python tests/chat/evaluar.py`), que ya está pegado en desarrollo.
-2. Si en los Logs de la función sale "se entregó sin tabla", el código la quitó porque el modelo no la llenó.
-3. En producción: `0034` y el mismo `index.ts` (`docs/reportes/C-05-produccion.md`, paso 6).
+1. En producción: `0034`, `0035` y el mismo `index.ts` (`docs/reportes/C-05-produccion.md`, paso 6).
+2. Definir en el glosario qué líneas cuentan como llanta (ver "Error encontrado en D8"); conviene antes de abrir el chat.
+3. Si en los Logs de la función sale "se entregó sin tabla", el código la quitó porque el modelo no la llenó.
 
 ## Alcance de la medición
 

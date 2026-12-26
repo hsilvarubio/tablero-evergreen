@@ -483,3 +483,23 @@ def test_0034_cambia_solo_el_texto_original(esc):
         antes = cn.execute(leer).fetchone()
         cn.execute(sql)
         assert cn.execute(leer).fetchone() == antes
+
+
+def test_0035_agrega_la_regla_una_vez(esc):
+    """C-05b: dimensiones por separado; repetirla da lo mismo, conserva el resto y no pisa lo editado."""
+    cn, *_ = esc
+    sql = (MIGRACIONES / "0035_c05b_dimensiones_por_separado.sql").read_text(encoding="utf-8")
+    leer = "select valor from public.configuracion where clave = 'chat_instrucciones'"
+    cn.execute("delete from public.configuracion where clave = 'chat_instrucciones'")
+    cn.execute(SQL_0033)
+    cn.execute((MIGRACIONES / "0034_c05b_ajustes_chat.sql").read_text(encoding="utf-8"))
+    antes = cn.execute(leer).fetchone()[0].split("\n")
+    for _ in range(2):
+        cn.execute(sql)
+        nuevo = cn.execute(leer).fetchone()[0].split("\n")
+        regla = [x for x in nuevo if "cada dimensión por separado" in x]
+        assert len(regla) == 1 and [x for x in nuevo if x not in regla] == antes
+        assert nuevo[nuevo.index(regla[0]) + 1].startswith("- En los seguimientos")
+    _conf(cn, "chat_instrucciones", "PRUEBA instrucciones")
+    cn.execute(sql)
+    assert cn.execute(leer).fetchone()[0] == "PRUEBA instrucciones"
