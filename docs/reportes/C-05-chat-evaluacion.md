@@ -1,6 +1,6 @@
 # C-05 · Evaluación del chat
 
-**Estado: cumple el criterio en cifras, preguntas sin datos, tiempo y formato mínimo. Falta un paso:** volver a pegar `index.ts` en desarrollo. En la vuelta 3, una respuesta trajo una tabla sin renglones; ya está corregido en el código, pero **no se ha probado con el modelo real**, solo con respuestas simuladas.
+**Estado: la vuelta 3 cumple el criterio completo. Con el `index.ts` nuevo solo hay una corrida parcial, y D4 no acertó;** por eso no se repitieron las 28 (ver "Corrida parcial con el `index.ts` nuevo").
 
 Las tres vueltas se corrieron el 25 dic 2026 contra la función desplegada en desarrollo, con ventas al 21 dic 2026.
 
@@ -95,6 +95,21 @@ Corrida del 2026-12-25 14:47 en desarrollo, modelo `claude-sonnet-5-5`, 28 pregu
 
 El detalle de cada vuelta (preguntas, respuestas y SQL) está en `privado/chat-detalle-vuelta1.json` a `-vuelta3.json`, sin versionar. El costo de cada vuelta salió de la bitácora al terminar; los archivos lo guardan a partir de la siguiente corrida.
 
+## Corrida parcial con el `index.ts` nuevo
+
+25 dic 2026, 23:14, `--solo D4,D6,V6` (V5 se agrega sola porque V6 la sigue). El resultado de arriba es el de la vuelta 3, la última completa.
+
+| Pregunta | Acierto | Segundos | Renglones de la tabla |
+|---|---|---|---|
+| D4 | **no** | 27 | 8 |
+| D6 | sí | 24 | 15 |
+| V5 | sí | 12 | no lleva tabla |
+| V6 | sí | 10 | 5 |
+
+- **Tablas:** ninguna salió vacía. La medición no distingue si el modelo la llenó a la primera o si se la pidió `index.ts`; eso no queda en la bitácora.
+- **D4:** los 8 renglones coinciden con SQL directo, pero el chat cruzó línea con segmento y con zona, y omitió la sucursal que más crece con menos margen, que es una de las cifras esperadas. Es una respuesta correcta pero incompleta. No se cambió la vara.
+- **Costo:** USD 0.0401 por pregunta, contra 0.0206 en la vuelta 3. Son solo 4 preguntas y no se investigó la causa; no es comparable con una corrida completa.
+
 ## Ajustes
 
 | Vuelta | Qué falló | Causa | Ajuste |
@@ -106,8 +121,8 @@ El detalle de cada vuelta (preguntas, respuestas y SQL) está en `privado/chat-d
 
 ## Qué falta
 
-1. Pegar otra vez `supabase/functions/preguntar/index.ts` en desarrollo (guía, paso 3).
-2. Repetir las preguntas afectadas: `python tests/chat/evaluar.py --solo D4,D6,V6`. Reemplaza el resultado de arriba por uno parcial; para dejar el completo, corre sin `--solo`. Si en los Logs de la función sale "se entregó sin tabla", el código la quitó porque el modelo no la llenó.
+1. Decidir qué hacer con D4 y, después, repetir las 28 con el `index.ts` nuevo (`python tests/chat/evaluar.py`), que ya está pegado en desarrollo.
+2. Si en los Logs de la función sale "se entregó sin tabla", el código la quitó porque el modelo no la llenó.
 3. En producción: `0034` y el mismo `index.ts` (`docs/reportes/C-05-produccion.md`, paso 6).
 
 ## Alcance de la medición

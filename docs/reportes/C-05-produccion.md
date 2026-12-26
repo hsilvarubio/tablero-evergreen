@@ -94,7 +94,7 @@ select (select como_se_calcula like '%linea_negocio%' from analitica.glosario wh
 
 Esperado: `true`, `true`. Después despliega la función con el `index.ts` de C-05b; si ya la habías pegado en producción, vuelve a pegarla.
 
-Antes de dar de alta, confirma tres cosas:
+Antes de dar de alta, confirma dos cosas:
 
 - La base no guarda el secreto de sesiones como ajuste (algunos proyectos viejos sí). Debe dar **0**; si no, avísame antes de abrir el chat:
 
@@ -104,4 +104,5 @@ Antes de dar de alta, confirma tres cosas:
 
 
 - Los cuatro tienen rol `admin`, `direccion`, `comercial` o `puente`. Con otro rol el chat no les contesta, porque da margen y saldos (D-25).
-- A Anthropic también viajan los **nombres de los EDN** (asignado, acreditado y su actividad). La épica pide esos datos, pero D-94 no los menciona en la lista de lo que viaja. Si no quieres que salgan, avísame antes de desplegar.
+
+A Anthropic también viajan los **nombres de los EDN** (asignado, acreditado y su actividad). Ya está autorizado (D-98); no hay nada que confirmar.

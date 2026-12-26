@@ -102,12 +102,15 @@ Fecha de arranque: 16 dic 2026. Primera presentación: viernes 18 dic 2026. Entr
 | D-95 | **Presupuesto 2027 y calendario de promociones quedan para V2.** El MVP responde con lo cargado hoy; para cumplimiento usa año anterior y metas del Plan de Choque (Llanta Camión) y lo aclara | Decisión del Orquestador |
 | D-96 | **Despliegue de la Edge Function** lo hace el Orquestador (en dev y en prod) desde el panel de Supabase, como el SQL. Claude Code escribe el código y la guía paso a paso; nunca despliega ni lee llaves. Todo lo que cambie con frecuencia (instrucciones, glosario, modelo, límites) vive en la base, no en el código de la función, para no redesplegar | D-28, D-32 |
 | D-97 | **Claude Code no lee secretos ni datos fuente por ningún medio:** además de Read/Edit, se niegan en `.claude/settings.json` los comandos de consola que leen `.env*` o `C:\Datos\**` (cat, type, Get-Content, gc, more, Select-String, findstr, python -c/open, etc.). Los scripts del proyecto siguen leyendo `.env` por sí mismos | Incidente de C-04 |
+| D-98 | **Los nombres de los EDN sí pueden viajar a la API de Anthropic:** EDN asignado, EDN acreditado y su actividad. Amplía la lista de D-94; lo demás de D-94 sigue igual | Confirmado por el Orquestador el 25 dic 2026 |
 
 **D-62 a D-79** (22 dic 2026, revisión de C-02 en producción): donde contradigan a D-45, D-49, D-50 o a la regla de cuenta nueva de C-02 (T-12), mandan estas. D-73 sustituye el flujo "Solicitar corrección" de D-19: los cambios se editan en el CRM beta y TI los impacta en el ERP.
 
 **D-81 a D-85** (23 dic 2026, primer día de uso de C-03): desde diciembre 2026, D-82 manda sobre D-45, D-63 y D-66 en lo que cuenta para F2.
 
 **D-86 a D-97** (24 dic 2026, reunión de Dirección): D-87 suspende la edición de D-73, D-74 y D-75 hasta que los dos sistemas se comuniquen; D-89 concreta D-11 para el chat; D-86 fija los números de F2 (D-66, D-82) al cerrar el mes.
+
+**D-98** (25 dic 2026, evaluación del chat): completa a D-94.
 
 ## Riesgo a comunicar a Dirección
 
