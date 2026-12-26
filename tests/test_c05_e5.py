@@ -521,6 +521,7 @@ def test_0036_lineas_de_negocio(esc):
     assert set(g) - set(g0) == {"Llantas", "Llanta de camión", "Líneas de negocio"}
     assert {t for t in g0 if g[t] != g0[t]} == {"Unidades", "Venta"}
     assert "in ('LlantaCamion', 'LlantaAyC')" in g["Llantas"] and i != i0 and "Los totales incluyen" not in i and "cada dimensión por separado" in i
+    assert i.count("solo del cierre de mes del sistema") == 1
     for x in (*pasos, sql):  # repetir cualquiera, en orden, no cambia nada
         cn.execute(x)
     assert cn.execute(leer).fetchone() == (g, i)

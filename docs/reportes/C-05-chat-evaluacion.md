@@ -1,6 +1,6 @@
 # C-05 · Evaluación del chat
 
-**Estado: cumple el criterio completo (vuelta 4), con el `index.ts` nuevo y las migraciones 0034 y 0035.** El error que se encontró en D8 quedó corregido con `0036` (D-99) y se comprobó repitiendo 6 preguntas; las 28 completas no se han corrido con `0036`.
+**Estado: cumple el criterio completo (vuelta 4), con el `index.ts` nuevo y las migraciones 0034 y 0035.** Después se agregó `0036` (D-99 y uso de "mes cerrado") y se comprobó repitiendo D3, D4, D8, V1 a V4 y V12: todas aciertan. Las 28 completas no se han corrido con `0036`.
 
 Las cuatro vueltas se corrieron el 25 dic 2026 contra la función desplegada en desarrollo, con ventas al 21 dic 2026.
 
@@ -137,9 +137,21 @@ D8 dijo bien que no hay datos de promociones, pero sus cifras de contexto dicen 
 
 - **Revisión de las 28 respuestas de la vuelta 4:** solo D8 usó "llantas" con otra definición. Las demás dicen "Llanta Camión" y filtran esa línea, o usan todas las líneas para la venta.
 - **Cifras esperadas:** cambiaron V12 (las 3 líneas principales y Otras) y las lecturas de D4 por línea. Con la vara nueva, la vuelta 4 solo fallaría en V12, por eso se repitió. D4 sigue acertando.
-- **Sin repetir:** en la vuelta 4, D3 desglosó las 8 líneas y D4 nombró Llanta Agrícola aparte. Sus cifras son correctas, pero ese formato es anterior a D-99 y no se ha visto con `0036`.
-- **Texto por cuidar:** V4 escribió "ambos meses cerrados en el calendario". Los dos meses ya terminaron, pero ninguno tiene cierre registrado en desarrollo; se puede confundir con "Cerrar mes" (D-86).
+- **D3 y D4** se repitieron después; ver la sección siguiente.
+- **Texto corregido después:** V4 escribió "ambos meses cerrados en el calendario" de dos meses sin cierre registrado; se podía confundir con "Cerrar mes" (D-86).
 - **Costo:** USD 0.0296 por pregunta. D8, V1 y V12 arrancan a la vez y pagan por escribir las instrucciones en caché; con solo 6 preguntas no se diluye y no se compara con una corrida completa.
+
+## Repetición de D3, D4 y V4 (`0036` ampliada)
+
+25 dic 2026, 23:46, `--solo D3,D4,V1,V2,V3,V4` (V4 necesita las anteriores de su conversación): 6 de 6 aciertan, todas en menos de 30 s y con formato completo. USD 0.0381 por pregunta.
+
+| Pregunta | Acierto | Segundos | Qué se comprobó a mano |
+|---|---|---|---|
+| D3 | sí | 18 | Desglosa en Llanta Camión, Llanta AyC, Taller y Otras. En "Otras", el precio se calcula por producto; volumen y mezcla, dentro de cada línea real; solo al final se suman. Las cuatro líneas coinciden con SQL directo |
+| D4 | sí | 29 | Usa las cuatro líneas y dice que ninguna crece perdiendo margen, igual que SQL directo. Nombra el elemento principal de las demás dimensiones |
+| V4 | sí | 16 | Dice "ambos meses completos"; ninguna de las 6 respuestas usa "cerrado" |
+
+- **D4 sigue cerca del límite** de 30 s (32 s en la vuelta 4): revisa seis dimensiones en una consulta.
 
 ## Corrida parcial con el `index.ts` nuevo (antes de 0035)
 
@@ -166,6 +178,7 @@ D8 dijo bien que no hay datos de promociones, pero sus cifras de contexto dicen 
 | Después de la 3 | D6: otra tabla sin renglones | Error de `index.ts`: revisaba el número de celdas, pero dejaba pasar una tabla vacía | `index.ts` pide los renglones una vez; si no llegan, entrega la respuesta sin tabla y lo anota en los Logs de la función |
 | Parcial → 4 | D4 incompleta: se fue directo a los cruces y omitió la sucursal principal | Las instrucciones no pedían revisar cada dimensión por separado | Instrucciones (`0035`) |
 | Después de la 4 | D8: contó como llantas aceite, pólizas y otros | El glosario no decía qué líneas son llanta | Glosario e instrucciones (`0036`, D-99) y cifras esperadas de V12 y D4 |
+| Después de D-99 | V4: llamó "cerrados" a dos meses que solo habían terminado | Las instrucciones no distinguían el cierre del sistema | Instrucciones (`0036`) |
 
 ## Qué falta
 

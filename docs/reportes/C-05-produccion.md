@@ -92,10 +92,18 @@ select (select como_se_calcula like '%linea_negocio%' from analitica.glosario wh
        (select valor like '%renglones vacíos%' from public.configuracion where clave = 'chat_instrucciones') as instrucciones,
        (select valor like '%cada dimensión por separado%' from public.configuracion where clave = 'chat_instrucciones') as dimensiones,
        (select valor like '%"Llantas" sin aclarar es Llanta Camión más Llanta AyC%' from public.configuracion where clave = 'chat_instrucciones') as lineas,
+       (select valor like '%se dice solo del cierre de mes del sistema%' from public.configuracion where clave = 'chat_instrucciones') as cerrado,
        (select count(*) = 3 from analitica.glosario where termino in ('Llantas', 'Llanta de camión', 'Líneas de negocio')) as terminos;
 ```
 
-Esperado: los cinco en `true`. Después despliega la función con el `index.ts` de C-05b; si ya la habías pegado en producción, vuelve a pegarla.
+Esperado: las seis columnas en `true`. Después despliega la función con el `index.ts` de C-05b; si ya la habías pegado en producción, vuelve a pegarla.
+
+Para confirmar que lo desplegado es lo del repositorio (sirve en dev y en producción): abre `index.ts` en el editor de la función en el panel, selecciona todo, copia y corre esto en PowerShell desde la carpeta del repositorio. Debe decir `True`:
+
+```powershell
+$n = { param($t) ($t -replace "`r`n", "`n").Trim() }
+(& $n (Get-Clipboard -Raw)) -ceq (& $n (Get-Content -Raw -Encoding UTF8 supabase\functions\preguntar\index.ts))
+```
 
 Antes de dar de alta, confirma dos cosas:
 

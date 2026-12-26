@@ -34,3 +34,12 @@ $texto$- La venta en pesos incluye todas las líneas de negocio, salvo que pregu
 - Los desgloses por línea llevan Llanta Camión, Llanta AyC, Taller y "Otras" (la suma de las demás). Detalla otra línea solo si la piden por nombre.
 - Si la pregunta no aclara la línea de negocio, di en "Cómo lo calculé" cuáles tomaste.$texto$)
 where clave = 'chat_instrucciones';
+
+-- "Cerrado" es solo el cierre de mes del sistema (D-86): el chat lo decía de meses que nada más habían terminado.
+-- Va aparte para que entre también donde ya se aplicó la primera versión de este archivo.
+update public.configuracion
+set valor = replace(valor, '- En los seguimientos ("¿y en Chihuahua?") conserva',
+$texto$- "Cerrado" o "mes cerrado" se dice solo del cierre de mes del sistema (cierres_mes con estado 'cerrado'). De un mes que ya terminó di "mes completo" o "mes terminado".
+- En los seguimientos ("¿y en Chihuahua?") conserva$texto$)
+where clave = 'chat_instrucciones'
+  and valor not like '%se dice solo del cierre de mes del sistema%';
